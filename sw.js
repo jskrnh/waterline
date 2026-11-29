@@ -1,8 +1,8 @@
 /* Waterline service worker — shell caching only.
    Network-first so a deploy is picked up immediately;
    the cache is a fallback for offline use. */
-const CACHE = "waterline-v25";
-const SHELL = ["/", "/index.html", "/icon.svg", "/icon-192.png", "/manifest.webmanifest"];
+const CACHE = "waterline-v26";
+const SHELL = ["/", "/index.html", "/app.js", "/vendor/supabase-js-2.118.0.js", "/icon.svg", "/icon-192.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

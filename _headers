@@ -12,6 +12,7 @@
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()
   Strict-Transport-Security: max-age=31536000
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; connect-src 'self' https://wfkdadalaujprxoeidic.supabase.co wss://wfkdadalaujprxoeidic.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
 
 /
   Cache-Control: public, max-age=0, must-revalidate
@@ -24,6 +25,13 @@
 
 /config.js
   Cache-Control: public, max-age=0, must-revalidate
+
+/app.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Vendored libraries are versioned in their file names, so they can be cached for a long time.
+/vendor/*
+  Cache-Control: public, max-age=31536000, immutable
 
 /manifest.webmanifest
   Cache-Control: public, max-age=0, must-revalidate

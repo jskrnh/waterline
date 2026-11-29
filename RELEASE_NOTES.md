@@ -9,6 +9,22 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.4.1 — 29 November 2026
+
+**A security tune-up from a full checklist review. Nothing changes in how you use Waterline.**
+
+- **The sign-in library is now served from wtrline.com.** It used to load from an outside website
+  (esm.sh) on every visit. If that site were ever hacked, it could have taken over sign-ins. It now
+  ships with Waterline itself, in Waterline and Waterline Lite.
+- **A Content-Security-Policy.** The browser now refuses scripts from anywhere but wtrline.com and only
+  lets the app talk to wtrline.com and your Supabase database. The app's code moved out of index.html
+  into app.js so this could be strict.
+- **Safer backup restores.** A doctored backup file could slip code into the page through item IDs.
+  IDs are now cleaned on load, and links between items still work.
+- **Database size cap (run once in Supabase).** schema.sql now caps a saved plan at 1 MB and removes
+  table access for signed-out visitors. Paste the new lines into the Supabase SQL editor to apply them.
+- Offline cache refreshed (v26, Lite v2) so installed apps pick up the update.
+
 ## 3.4.0 — 24 November 2026
 
 **Meet Waterline Lite: the same plan with streaks, goals and a droplet named Drip cheering you on. Open it at [wtrline.com/lite](https://wtrline.com/lite/).**

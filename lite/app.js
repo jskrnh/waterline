@@ -35,7 +35,7 @@ let sb = null, user = null;
 try {
   const cfg = await import("../config.js");
   if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
-    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2.118.0");
+    const { createClient } = await import("/vendor/supabase-js-2.118.0.js");
     sb = createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
   }
 } catch (e) { console.warn("Waterline Lite: working on this device only.", e); }
