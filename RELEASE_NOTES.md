@@ -9,6 +9,19 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.4.2 — 3 December 2026
+
+**The Debt page shows how it works before you've added anything.**
+
+- **Example debts for new plans.** If your plan has no debts or loans yet, the Debt page now shows four
+  example debts (a Visa card, a store card, a line of credit and a student loan). You can see the
+  ordering by rate, the monthly cost, the "Clear it by" slider and the order they fall, all working.
+- **Clearly marked, never saved.** Each example row is tagged "Example" and can't be edited. A banner
+  explains they aren't part of your plan. They never reach your forecast, net worth, reports or
+  Waterline Lite, and "Put this plan into your forecast" stays off until you add real debts.
+- **Gone the moment you start.** "Add my first debt" (or adding a loan or card) replaces the examples
+  with your own. "Hide examples" turns them off on this device.
+
 ## 3.4.1 — 29 November 2026
 
 **A security tune-up from a full checklist review. Nothing changes in how you use Waterline.**

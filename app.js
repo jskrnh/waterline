@@ -1327,22 +1327,23 @@ function suggestMonths(){
   return{months:Math.min(72,ceiling),afford,basis:b.save>0?"budget":"stretch",ceiling};
 }
 function renderDebtRows(){
-  const sorted=[...doc.debts].sort((a,b)=>(+b.apr||0)-(+a.apr||0));
+  const sorted=[...doc.debts].sort((a,b)=>(+b.apr||0)-(+a.apr||0)), ex=exOn;
+  const ro=ex?" disabled":"";
   $("debtList").innerHTML = sorted.length ? sorted.map((d,i)=>{
     const int=(+d.balance||0)*(+d.apr||0)/100/12;
     const hot=(+d.apr||0)>=25, cool=(+d.apr||0)<10;
-    return `<div class="erow drow" data-debt="${d.id}">
+    return `<div class="erow drow${ex?" exrow":""}" data-debt="${ex?"":d.id}">
       <span style="display:flex;align-items:center;min-width:0">
         <span class="rank ${i===0?"r1":""}">${i+1}</span>
-        <input class="dn" value="${esc(d.name)}" placeholder="Card or loan" aria-label="Debt name"></span>
+        <input class="dn" value="${esc(d.name)}" placeholder="Card or loan" aria-label="Debt name"${ro}>${ex?'<span class="extag">Example</span>':""}</span>
       <label class="fld db"><span class="mlabel">Balance</span>
-        <input inputmode="decimal" class="amt" type="number" step="0.01" value="${esc(d.balance)}" aria-label="Balance" data-f="balance"></label>
+        <input inputmode="decimal" class="amt" type="number" step="0.01" value="${esc(d.balance)}" aria-label="Balance" data-f="balance"${ro}></label>
       <label class="fld dr"><span class="mlabel">Rate %</span>
-        <input inputmode="decimal" class="amt" type="number" step="0.01" value="${esc(d.apr)}" aria-label="Interest rate" data-f="apr"></label>
+        <input inputmode="decimal" class="amt" type="number" step="0.01" value="${esc(d.apr)}" aria-label="Interest rate" data-f="apr"${ro}></label>
       <label class="fld dm"><span class="mlabel">Minimum</span>
-        <input inputmode="decimal" class="amt" type="number" step="0.01" value="${esc(d.minimum)}" aria-label="Minimum payment" data-f="minimum"></label>
+        <input inputmode="decimal" class="amt" type="number" step="0.01" value="${esc(d.minimum)}" aria-label="Minimum payment" data-f="minimum"${ro}></label>
       <span class="cost ${hot?"hot":cool?"cool":""}"><span class="mlabel">Costs you</span>${money2(int)}/mo</span>
-      <button class="kill" title="Remove" aria-label="Remove">&times;</button>
+      ${ex?"<span></span>":'<button class="kill" title="Remove" aria-label="Remove">&times;</button>'}
     </div>`;
   }).join("") : `<p class="empty">No debts listed. Add one and Waterline will order them by what they cost you.</p>`;
 }
@@ -1416,7 +1417,8 @@ function renderDebtFigures(){
 function renderPlanCard(){
   const box=$("planBody"); if(!box) return;
   const dp=planSettings(), f=debtFacts();
-  $("planOn").checked=!!dp.on; $("planOn").disabled=!f.total;
+  $("planOn").checked=!!dp.on; $("planOn").disabled=!f.total||exOn;
+  if(exOn){ box.innerHTML=`<p class="tiny" style="font-size:14px">Once you add your own debts, you can play their payoff plan into your forecast here.</p>`; return; }
   if(!f.total){ box.innerHTML=`<p class="tiny" style="font-size:14px">Add a debt above, and you can play its payoff plan into your forecast.</p>`; return; }
   const pv=debtPlan(true);
   if(!pv){ box.innerHTML=`<p class="tiny" style="font-size:14px">This finish line isn't reachable yet. Move the slider until a monthly payment shows above.</p>`; return; }
@@ -1454,7 +1456,30 @@ function setPlan(on){
   planCache.key=""; render();
   flag(on?"Debt plan added to your forecast":"Debt plan removed from your forecast",2200);
 }
-function renderDebt(){ renderDebtRows(); safely(renderLoans); renderDebtFigures(); safely(renderPlanCard); }
+/* ---- Example debts: a first-time plan with no debts sees how the Debt page works.
+   They are shown on this page only, never saved, and never reach the forecast, net worth or reports. ---- */
+const EXKEY="waterline:noDebtExamples";
+const EXDEBTS=[
+  {id:"ex1",name:"Visa card",balance:3200,apr:20.99,minimum:96},
+  {id:"ex2",name:"Store card",balance:850,apr:29.99,minimum:30},
+  {id:"ex3",name:"Line of credit",balance:5400,apr:9.45,minimum:110},
+  {id:"ex4",name:"Student loan",balance:12600,apr:6.2,minimum:145}];
+let exHidden=false; try{ exHidden=localStorage.getItem(EXKEY)==="1"; }catch(e){}
+const debtExamples=()=>!sandbox&&!exHidden&&!doc.debts.length&&!(doc.loans||[]).length;
+let exOn=false;                                   // true only while the page is drawn with the examples
+function withExamples(fn){
+  if(exOn||!debtExamples()) return fn();
+  const real=doc.debts; doc.debts=EXDEBTS.map(d=>({...d})); planCache.key=""; exOn=true;
+  try{ return fn(); } finally{ doc.debts=real; planCache.key=""; exOn=false; }
+}
+function renderDebtExBanner(){
+  const box=$("debtEx"); if(!box) return;
+  const on=debtExamples();
+  box.hidden=!on;
+  if(on) box.innerHTML=`<div class="exnote"><span><b>These are example debts.</b> They show how this page works. They're not part of your plan and don't change your forecast.</span>
+    <span class="exbtns"><button class="btn fill" data-add="debt">Add my first debt</button><button class="btn ghost" id="exHide">Hide examples</button></span></div>`;
+}
+function renderDebt(){ renderDebtExBanner(); withExamples(()=>{ renderDebtRows(); safely(renderLoans); renderDebtFigures(); safely(renderPlanCard); }); }
 
 /* ---- Loans and cards: the inputs are drawn once; typing repaints only the figures ---- */
 const loanOpen=new Map();                          // id -> "all" | "year" while its schedule is showing
@@ -3078,7 +3103,7 @@ $("horizRange").addEventListener("input",e=>{
   const m=+e.target.value; doc.payoffMonths=m;
   $("horizLabel").innerHTML=`${m} <small>month${m===1?"":"s"}${m>=24?` · ${(m/12).toFixed(m%12?1:0)} yr`:""}</small>`;
 });
-$("horizRange").addEventListener("change",()=>{ renderDebtFigures(); safely(renderPlanCard); save(); });
+$("horizRange").addEventListener("change",()=>{ withExamples(()=>{ renderDebtFigures(); safely(renderPlanCard); }); save(); });
 $("themeBtn").addEventListener("click",()=>{
   const order=["system","light","dark"];
   doc.theme=order[(order.indexOf(doc.theme)+1)%3];
@@ -3215,10 +3240,11 @@ document.addEventListener("click",e=>{
     calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+1,1); renderForecast(); return; }
   if(e.target.id==="moreBtn"){ ledgerRows+=40; ledger(project()); return; }
   if(e.target.closest("#resetBtn")){ wipeEverything(); return; }
-  if(e.target.id==="useSuggest"){ const sg=suggestMonths();
-    if(sg){ doc.payoffMonths=sg.months; renderDebtFigures(); save(); } return; }
-  if(e.target.id==="useFloor"){ const f=debtFacts(), r=runPayoff(f.list,f.mins,600);
-    if(r){ doc.payoffMonths=Math.min(72,r.months); renderDebtFigures(); save(); } return; }
+  if(e.target.id==="useSuggest"){ withExamples(()=>{ const sg=suggestMonths();
+    if(sg){ doc.payoffMonths=sg.months; renderDebtFigures(); } }); save(); return; }
+  if(e.target.id==="useFloor"){ withExamples(()=>{ const f=debtFacts(), r=runPayoff(f.list,f.mins,600);
+    if(r){ doc.payoffMonths=Math.min(72,r.months); renderDebtFigures(); } }); save(); return; }
+  if(e.target.id==="exHide"){ exHidden=true; try{ localStorage.setItem(EXKEY,"1"); }catch(err){} renderDebt(); flag("Examples hidden",1600); return; }
   const pre=e.target.dataset?e.target.dataset.preset:null;
   if(pre){ const[a,b,c]=pre.split(",").map(Number);
     doc.split={need:a,want:b,save:c}; renderBudget(); save(); return; }
