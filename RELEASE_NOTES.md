@@ -9,6 +9,21 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.7.0 — 10 December 2026
+
+**The Today card gets a full list, a calendar view, and a + on every day to add spending.**
+
+- **Expand all.** One tap opens every day to show each payment on its own line, with the balance after
+  each one on the right. Tap again (Collapse all) to go back to one line per day. Tapping a single day
+  still opens just that day.
+- **List / Calendar toggle.** Calendar shows the 7 days as tiles: the date, what goes out, what comes in
+  and the balance at the end of the day. Tap a day to see its payments underneath. Waterline remembers
+  which view you picked on that device.
+- **Add spending from any day.** Each day has a **+** (in Calendar: "+ Add spending" under the chosen day).
+  Enter the amount and an optional note; it's saved as logged spending for that date, so it shows on the
+  Spending money card and comes off the balances for that day and every day after it.
+- Offline cache refreshed (v31).
+
 ## 3.6.1 — 10 December 2026
 
 **The Today card now shows all 7 days, one line per day.**

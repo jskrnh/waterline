@@ -1017,29 +1017,74 @@ function renderToday(){
     :rowsOut.some(r=>+r.d===+t)?"After today's payments":"Your starting balance today";
   const day=d=>+d===+t?"Today":+d===+addDays(t,1)?"Tomorrow":d.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"});
   const byDay=new Map(); rowsOut.forEach(r=>{ const k=+r.d; if(!byDay.has(k)) byDay.set(k,[]); byDay.get(k).push(r); });
-  let run=startBal;
-  const html=[];
+  let run=startBal; const days=[];
   for(let k=0;k<7;k++){
-    const d=addDays(t,k), rs=byDay.get(+d)||[];
-    let out=0, inn=0; rs.forEach(r=>{ if(r.i.amt>0) inn+=r.i.amt; else out-=r.i.amt; });
+    const d=addDays(t,k), rs=byDay.get(+d)||[]; let out=0, inn=0;
+    rs.forEach(r=>{ if(r.i.amt>0) inn+=r.i.amt; else out-=r.i.amt; });
     if(rs.length) run=rs[rs.length-1].bal;
-    const counts=new Map(); rs.forEach(r=>counts.set(r.i.name,(counts.get(r.i.name)||0)+1));
-    const names=[...counts].map(([n,c])=>c>1?`${n} ×${c}`:n);
-    const what=!rs.length?"Nothing due":names.slice(0,2).join(", ")+(names.length>2?` +${names.length-2} more`:"");
-    const cls=run===null?"":run<0?"neg":run<buf?"low":"";
-    const amt=(inn?`<span class="pos">+${money2(inn)}</span>`:"")+(out?`<span>−${money2(out)}</span>`:"")||`<span class="dash">—</span>`;
-    const detail=rs.length?`<ul class="tdx" hidden>${rs.map(r=>`<li><span>${esc(r.i.name)}</span><span class="${r.i.amt>0?"pos":""}">${r.i.amt>0?"+":"−"}${money2(Math.abs(r.i.amt))}</span></li>`).join("")}</ul>`:"";
-    const tag=rs.length?"button":"div";
-    html.push(`<li class="${rs.length?"has":"nil"}"><${tag} class="tdrow" ${rs.length?`type="button" aria-expanded="false"`:""}>
-      <span class="td">${esc(day(d))}</span><span class="tn">${esc(what)}${rs.length>1?`<small>${rs.length} items</small>`:""}</span>
-      <span class="ta">${amt}</span><b class="tb ${cls}">${run===null?"—":money2(run)}</b></${tag}>${detail}</li>`);
+    days.push({d,rs,out,inn,bal:run});
   }
-  $("tdList").innerHTML=html.join("");
+  const short=v=>{ const a=Math.abs(v), sg=v<0?"−":""; return a>=1000?`${sg}$${(a/1000).toFixed(a>=10000?0:1).replace(/\.0$/,"")}k`:`${sg}$${Math.round(a)}`; };
+  const both=(full,sh)=>`<i class="cfull">${full}</i><i class="cshort">${sh}</i>`;
+  const balCls=v=>v===null?"":v<0?"neg":v<buf?"low":"";
+  const detail=x=>`<ul class="tdx">${x.rs.map(r=>`<li><span>${esc(r.i.name)}</span><span class="${r.i.amt>0?"pos":""}">${r.i.amt>0?"+":"−"}${money2(Math.abs(r.i.amt))}</span><b class="${balCls(r.bal)}">${money2(r.bal)}</b></li>`).join("")}</ul>`;
+  const form=x=>tdAdd===iso(x.d)?`<form class="tdform" data-tdform="${iso(x.d)}" autocomplete="off">
+      <span class="tiny">Add spending on ${esc(day(x.d))}</span>
+      <input name="amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount" aria-label="Amount" required>
+      <input name="nm" type="text" maxlength="80" placeholder="What for (optional)" aria-label="What it was for">
+      <button class="btn fill sm" type="submit">Add</button><button class="linkbtn" type="button" data-tdcancel>Cancel</button></form>`:"";
+  const addBtn=x=>`<button class="tdadd" type="button" data-tdadd="${iso(x.d)}" aria-label="Add spending on ${esc(day(x.d))}" title="Add spending">+</button>`;
+  const what=x=>{ if(!x.rs.length) return "Nothing due";
+    const counts=new Map(); x.rs.forEach(r=>counts.set(r.i.name,(counts.get(r.i.name)||0)+1));
+    const names=[...counts].map(([n,c])=>c>1?`${n} ×${c}`:n);
+    return names.slice(0,2).join(", ")+(names.length>2?` +${names.length-2} more`:""); };
+  const amt=x=>(x.inn?`<span class="pos">+${money2(x.inn)}</span>`:"")+(x.out?`<span>−${money2(x.out)}</span>`:"")||`<span class="dash">—</span>`;
+  const view=tdView==="cal"?"cal":"list";
+  card.querySelectorAll("[data-tdview]").forEach(c=>{ const on=c.dataset.tdview===view; c.classList.toggle("on",on); c.setAttribute("aria-pressed",String(on)); });
+  const allOpen=days.filter(x=>x.rs.length).every(x=>tdOpen.has(iso(x.d)));
+  const ex=$("tdExpand"); ex.hidden=view!=="list"||!rowsOut.length; ex.textContent=allOpen?"Collapse all":"Expand all";
+  ex.setAttribute("aria-expanded",String(allOpen));
+  $("tdList").hidden=view!=="list"; $("tdCal").hidden=view!=="cal";
+  if(view==="list"){
+    $("tdList").innerHTML=days.map(x=>{ const k=iso(x.d), open=x.rs.length&&tdOpen.has(k), tag=x.rs.length?"button":"div";
+      return `<li class="${x.rs.length?"has":"nil"}"><div class="tdline"><${tag} class="tdrow" ${x.rs.length?`type="button" data-tdday="${k}" aria-expanded="${open}"`:""}>
+        <span class="td">${esc(day(x.d))}</span><span class="tn">${esc(what(x))}${x.rs.length>1?`<small>${x.rs.length} items</small>`:""}</span>
+        <span class="ta">${amt(x)}</span><b class="tb ${balCls(x.bal)}">${x.bal===null?"—":money2(x.bal)}</b></${tag}>${addBtn(x)}</div>
+        ${open?detail(x):""}${form(x)}</li>`; }).join("");
+  }else{
+    if(!days.some(x=>iso(x.d)===tdSel)) tdSel=iso(t);
+    $("tdCal").innerHTML=`<div class="tdgrid">${days.map(x=>{ const k=iso(x.d);
+      return `<button type="button" class="tdcell ${k===tdSel?"on":""} ${x.rs.length?"":"quiet"}" data-tdsel="${k}" aria-pressed="${k===tdSel}">
+        <span class="cw">${x.d.toLocaleDateString("en-CA",{weekday:"short"})}</span><span class="cd">${x.d.getDate()}</span>
+        <span class="co">${x.out?both(`−${money(x.out)}`,short(-x.out)):x.inn?"":"—"}</span>${x.inn?`<span class="ci pos">${both(`+${money(x.inn)}`,"+"+short(x.inn))}</span>`:""}
+        <b class="cb ${balCls(x.bal)}">${x.bal===null?"—":both(money(x.bal),short(x.bal))}</b></button>`; }).join("")}</div>`+
+      (()=>{ const x=days.find(y=>iso(y.d)===tdSel);
+        return `<div class="tdsel"><div class="tdselh"><b>${esc(day(x.d))}</b><span>Balance after <b class="${balCls(x.bal)}">${x.bal===null?"—":money2(x.bal)}</b></span>
+          ${tdAdd===tdSel?"":`<button class="chip" type="button" data-tdadd="${tdSel}">+ Add spending</button>`}</div>
+          ${x.rs.length?detail(x):`<p class="tiny">Nothing due this day.</p>`}${form(x)}</div>`; })();
+  }
+  const f=card.querySelector(".tdform input[name=amt]"); if(f&&tdFocus){ f.focus({preventScroll:true}); tdFocus=false; }
   $("tdFoot").innerHTML=`<span>Next 7 days: ${tin?`<b class="pos">+${money(tin)}</b> in, `:""}<b>−${money(tout)}</b> out</span><span>Balance ${dLabel(end)} <b class="${bal<0?"neg":""}">${bal===null?"—":money2(bal)}</b></span>`;
 }
-$("tdList").addEventListener("click",e=>{
-  const b=e.target.closest("button.tdrow"); if(!b) return;
-  const x=b.nextElementSibling, open=x.hidden; x.hidden=!open; b.setAttribute("aria-expanded",String(open));
+let tdView=(()=>{ try{ return localStorage.getItem("waterline:todayView")||"list"; }catch(e){ return "list"; } })();
+const tdOpen=new Set(); let tdSel="", tdAdd="", tdFocus=false;
+$("todayCard").addEventListener("click",e=>{
+  const v=e.target.closest("[data-tdview]"); if(v){ tdView=v.dataset.tdview; try{ localStorage.setItem("waterline:todayView",tdView); }catch(_){} safely(renderToday); return; }
+  if(e.target.closest("#tdExpand")){
+    const ks=[...$("tdList").querySelectorAll("[data-tdday]")].map(b=>b.dataset.tdday), all=ks.every(k=>tdOpen.has(k));
+    ks.forEach(k=>all?tdOpen.delete(k):tdOpen.add(k)); safely(renderToday); return; }
+  const row=e.target.closest("[data-tdday]"); if(row){ const k=row.dataset.tdday; tdOpen.has(k)?tdOpen.delete(k):tdOpen.add(k); safely(renderToday); return; }
+  const sel=e.target.closest("[data-tdsel]"); if(sel){ tdSel=sel.dataset.tdsel; if(tdAdd&&tdAdd!==tdSel) tdAdd=""; safely(renderToday); return; }
+  const add=e.target.closest("[data-tdadd]"); if(add){ tdAdd=tdAdd===add.dataset.tdadd?"":add.dataset.tdadd; tdFocus=!!tdAdd; safely(renderToday); return; }
+  if(e.target.closest("[data-tdcancel]")){ tdAdd=""; safely(renderToday); }
+});
+$("todayCard").addEventListener("submit",e=>{
+  const f=e.target.closest("[data-tdform]"); if(!f) return; e.preventDefault();
+  const amt=Math.round(Math.abs(+f.elements.amt.value||0)*100)/100; if(!amt){ f.elements.amt.focus(); return; }
+  const date=f.dataset.tdform;
+  if(state.start&&date<state.start){ flag("That's before your starting balance date",2200); return; }
+  doc.spends.push({id:id(),date,amount:amt,name:f.elements.nm.value.trim().slice(0,80)});
+  tdAdd=""; tdOpen.add(date); spendChanged(); safely(renderToday); flag(`Logged ${money2(amt)}`,1400);
 });
 let spendMore=false;
 function spendRow(x){
@@ -1077,7 +1122,7 @@ function renderSpend(){
   const m=$("spMore"); m.hidden=!older.length; m.textContent=spendMore?"Hide earlier spending":`Show earlier spending (${older.length})`;
   m.setAttribute("aria-expanded",String(spendMore));
 }
-function spendChanged(){ safely(renderSpend); save(); }
+function spendChanged(){ safely(renderSpend); safely(renderToday); save(); }
 $("spendCard").addEventListener("click",e=>{
   const per=e.target.closest("[data-sper]"); if(per){ doc.budget.period=per.dataset.sper; spendChanged(); return; }
   const bf=e.target.closest("[data-sbuf]"); if(bf){ doc.budget.buffer=+bf.dataset.sbuf; spendChanged(); return; }

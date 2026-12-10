@@ -1414,6 +1414,33 @@ button,[role="button"],.btn,.chip,.mitem,.aitem{-webkit-user-select:none;user-se
 .tdlist{list-style:none;margin:0;padding:0}
 .tdlist>li{border-top:1px solid var(--hair)}
 .tdlist>li:first-child{border-top:0}
+.tdbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 8px}
+.tdline{display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:center;gap:4px}
+.tdadd{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--accent);font-size:19px;line-height:1;cursor:pointer}
+@media (hover:hover) and (pointer:fine){.tdadd:hover{background:var(--paper)}}
+.tdform{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:12px;border-radius:var(--r-md);background:var(--paper)}
+.tdform .tiny{flex-basis:100%;color:var(--ink-soft)}
+.tdform input{font-family:var(--font);font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);min-width:0}
+.tdform input[name=amt]{width:120px}.tdform input[name=nm]{flex:1 1 160px}
+.tdgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.tdcell{all:unset;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px;border:1px solid var(--hair);
+  border-radius:12px;cursor:pointer;font-variant-numeric:tabular-nums;min-width:0;text-align:center}
+.tdcell:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.tdcell.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.tdcell .cw{font-size:12px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.04em}
+.tdcell .cd{font-size:20px;font-weight:600}
+.tdcell .co{font-size:13px;color:var(--ink-soft)} .tdcell.quiet .co{color:var(--ink-faint)}
+.tdcell .ci{font-size:12.5px}
+.tdcell .cb{font-size:13px;font-weight:600;margin-top:4px}
+.tdcell .cb.low{color:var(--amber)} .tdcell .cb.neg{color:var(--signal)} .tdcell .pos{color:var(--gain)}
+.tdcell .co,.tdcell .cb,.tdcell .ci{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdcell i{font-style:normal}.tdcell i.cshort{display:none}
+.tdsel{margin-top:12px}
+.tdselh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:6px;font-size:14.5px;color:var(--ink-soft)}
+.tdselh>b{color:var(--ink);font-size:15.5px}
+.tdselh .chip{margin-left:auto}
+.tdselh .low{color:var(--amber)} .tdselh .neg{color:var(--signal)}
+.tdsel .tdx{margin:0 0 10px}.tdsel .tdx li{margin-right:0}
 .tdrow{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:112px minmax(0,1fr) auto 112px;align-items:center;gap:4px 12px;
   padding:10px 4px;font-size:15px;cursor:pointer;border-radius:8px}
 div.tdrow{cursor:default}
@@ -1431,7 +1458,8 @@ div.tdrow{cursor:default}
 .tdlist .tb.low{color:var(--amber)}
 .tdlist .tb.neg{color:var(--signal)}
 .tdx{list-style:none;margin:0 0 8px 124px;padding:6px 12px;border-left:2px solid var(--hair);font-size:14px;color:var(--ink-soft)}
-.tdx li{display:flex;justify-content:space-between;gap:12px;padding:3px 0;margin-right:124px;font-variant-numeric:tabular-nums}
+.tdx li{display:grid;grid-template-columns:minmax(0,1fr) auto 112px;gap:12px;padding:3px 0;margin-right:40px;font-variant-numeric:tabular-nums}
+.tdx li>:nth-child(n+2){text-align:right}.tdx li b{font-weight:500}.tdx li b.low{color:var(--amber)}.tdx li b.neg{color:var(--signal)}
 .tdx li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tdfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-top:10px;padding-top:12px;border-top:1px solid var(--hair);
   font-size:13.5px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
@@ -1440,7 +1468,10 @@ div.tdrow{cursor:default}
   .tdrow{grid-template-columns:minmax(0,1fr) auto 96px;grid-template-areas:"d a b" "n a b";gap:0 10px;padding:9px 2px}
   .tdlist .td{grid-area:d} .tdlist .tn{grid-area:n;font-size:13.5px;color:var(--ink-soft)} .tdlist .ta{grid-area:a;font-size:14px} .tdlist .tb{grid-area:b}
   .tdlist .td{font-size:14.5px;color:var(--ink)}
-  .tdx{margin:0 0 8px 2px}.tdx li{margin-right:106px}
+  .tdx{margin:0 0 8px 2px;padding:4px 0 4px 10px}.tdx li{margin-right:0;grid-template-columns:minmax(0,1fr) auto 82px;gap:8px;font-size:13.5px}
+  .tdlist .td{white-space:nowrap}
+  .tdcell i.cfull{display:none}.tdcell i.cshort{display:inline}
+  .tdgrid{gap:3px}.tdcell{padding:8px 0}.tdcell .cd{font-size:17px}.tdcell .co,.tdcell .ci{font-size:11px;letter-spacing:-.02em}.tdcell .cb{font-size:12px}
   .tdlist .tn small{display:none}
 }
 </style>
@@ -1685,7 +1716,11 @@ div.tdrow{cursor:default}
         <header><h2 class="h3">Today</h2><span class="sub" id="tdDate"></span><a href="#/forecast">Full forecast</a></header>
         <div class="body">
           <div class="tdhero"><span class="spk">Balance today</span><b class="spbig" id="tdBal"></b><span class="spsub" id="tdSub"></span></div>
+          <div class="tdbar"><span class="chiprow" role="group" aria-label="View">
+            <button class="chip" type="button" data-tdview="list">List</button><button class="chip" type="button" data-tdview="cal">Calendar</button></span>
+            <button class="linkbtn" type="button" id="tdExpand" aria-controls="tdList">Expand all</button></div>
           <ul class="tdlist" id="tdList" aria-label="The next 7 days"></ul>
+          <div class="tdcal" id="tdCal" hidden></div>
           <div class="tdfoot" id="tdFoot"></div>
         </div>
       </div>
