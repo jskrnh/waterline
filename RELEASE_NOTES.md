@@ -9,6 +9,16 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.8.2 — 10 December 2026
+
+**A cleaner Today card: just your balance, with the week folded away until you want it.**
+
+- Removed the "Expected from your $… on … and the plan since" line under today's balance.
+- The 7-day list, calendar and weekly totals now sit in a section that folds up. A button next to the
+  balance shows "Next 7 days · −$… out"; tap it to open the week, and "Hide this week" to fold it again.
+- Waterline remembers whether you left it open or closed on each device. It starts closed.
+- Offline cache refreshed (v34).
+
 ## 3.8.1 — 10 December 2026
 
 **The Today card's calendar now covers 3 years, not just 7 days.**

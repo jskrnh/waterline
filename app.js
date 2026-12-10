@@ -1017,10 +1017,9 @@ function renderToday(){
   if(t<from) todayBal=null;
   const big=$("tdBal");
   big.textContent=todayBal===null?"—":money2(todayBal); big.classList.toggle("neg",todayBal!==null&&todayBal<0);
-  const age=seedAge();
-  $("tdSub").textContent=todayBal===null?`Your plan starts on ${dLabel(from)}.`
-    :age>0?`Expected from your ${money2(+state.balance||0)} on ${dLabel(from)} and the plan since`
-    :rowsOut.some(r=>+r.d===+t)?"After today's payments":"Your starting balance today";
+  $("tdSub").hidden=todayBal!==null; $("tdSub").textContent=todayBal===null?`Your plan starts on ${dLabel(from)}.`:"";
+  $("tdWeek").hidden=!tdShow; $("tdFold").setAttribute("aria-expanded",String(tdShow));
+  $("tdFoldTxt").textContent=tdShow?"Hide this week":`Next 7 days${tout?` · −${money(tout)} out`:tin?` · +${money(tin)} in`:""}`;
   const day=d=>+d===+t?"Today":+d===+addDays(t,1)?"Tomorrow":d.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",year:d.getFullYear()!==t.getFullYear()?"numeric":undefined});
   const byDay=new Map(); rowsOut.forEach(r=>{ const k=+r.d; if(!byDay.has(k)) byDay.set(k,[]); byDay.get(k).push(r); });
   let run=startBal; const days=[];
@@ -1093,7 +1092,9 @@ function renderToday(){
 }
 let tdView=(()=>{ try{ return localStorage.getItem("waterline:todayView")||"list"; }catch(e){ return "list"; } })();
 const tdOpen=new Set(); let tdSel="", tdAdd="", tdFocus=false, tdMonth=null;
+let tdShow=(()=>{ try{ return localStorage.getItem("waterline:todayWeek")==="1"; }catch(e){ return false; } })();
 $("todayCard").addEventListener("click",e=>{
+  if(e.target.closest("#tdFold")){ tdShow=!tdShow; try{ localStorage.setItem("waterline:todayWeek",tdShow?"1":"0"); }catch(_){} safely(renderToday); return; }
   const v=e.target.closest("[data-tdview]"); if(v){ tdView=v.dataset.tdview; try{ localStorage.setItem("waterline:todayView",tdView); }catch(_){} safely(renderToday); return; }
   if(e.target.closest("#tdExpand")){
     const ks=[...$("tdList").querySelectorAll("[data-tdday]")].map(b=>b.dataset.tdday), all=ks.every(k=>tdOpen.has(k));
