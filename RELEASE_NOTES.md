@@ -9,6 +9,18 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.6.1 — 10 December 2026
+
+**The Today card now shows all 7 days, one line per day.**
+
+- Every day from today through the next 6 days gets its own row, including days with nothing due
+  ("Nothing due"), so you always see the full week and the balance at the end of each day on the right.
+- Everything on the same day is combined into one total: money out in one line, money in (in green) above it.
+  The row names what's due (for example "Rent, Phone +1 more"), and repeats show as "×2".
+- Tap a day to see the individual payments that make up its total; tap again to fold it away.
+- Removed the small "bill" / "debt plan" tags from the list to keep it clean.
+- Offline cache refreshed (v30).
+
 ## 3.6.0 — 10 December 2026
 
 **Open Waterline and see today first: your balance today and everything due this week.**

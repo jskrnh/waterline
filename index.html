@@ -1412,28 +1412,35 @@ button,[role="button"],.btn,.chip,.mitem,.aitem{-webkit-user-select:none;user-se
 .tdhero{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}
 .tdhero .spk{color:var(--accent)}
 .tdlist{list-style:none;margin:0;padding:0}
-.tdlist li{display:grid;grid-template-columns:104px minmax(0,1fr) auto 112px;align-items:baseline;gap:4px 12px;padding:8px 0;font-size:15px;
-  border-top:1px solid transparent}
-.tdlist li.first{border-top-color:var(--hair)}
-.tdlist li:first-child{border-top-color:transparent}
+.tdlist>li{border-top:1px solid var(--hair)}
+.tdlist>li:first-child{border-top:0}
+.tdrow{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:112px minmax(0,1fr) auto 112px;align-items:center;gap:4px 12px;
+  padding:10px 4px;font-size:15px;cursor:pointer;border-radius:8px}
+div.tdrow{cursor:default}
+.tdrow:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+@media (hover:hover) and (pointer:fine){.tdlist li.has .tdrow:hover{background:var(--paper)}}
+.tdlist li.nil .tn{color:var(--ink-faint)}
 .tdlist .td{font-size:13px;font-weight:600;color:var(--ink-soft)}
 .tdlist .tn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tdlist .tn small{margin-left:8px;font-size:12px;color:var(--ink-faint)}
+.tdlist .ta{display:flex;flex-direction:column;align-items:flex-end;color:var(--ink-soft)}
 .tdlist .ta,.tdlist .tb{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tdlist .ta{color:var(--ink-soft)}
-.tdlist .ta.pos{color:var(--gain)}
+.tdlist .pos{color:var(--gain)}
+.tdlist .dash{color:var(--ink-faint)}
 .tdlist .tb{font-weight:600}
 .tdlist .tb.low{color:var(--amber)}
 .tdlist .tb.neg{color:var(--signal)}
-.tdlist li.none{display:block;color:var(--ink-faint);font-size:14px}
+.tdx{list-style:none;margin:0 0 8px 124px;padding:6px 12px;border-left:2px solid var(--hair);font-size:14px;color:var(--ink-soft)}
+.tdx li{display:flex;justify-content:space-between;gap:12px;padding:3px 0;margin-right:124px;font-variant-numeric:tabular-nums}
+.tdx li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tdfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-top:10px;padding-top:12px;border-top:1px solid var(--hair);
   font-size:13.5px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
 .tdfoot:empty{display:none}
 @media(max-width:760px){
-  .tdlist li{grid-template-columns:minmax(0,1fr) auto 92px;grid-template-areas:"d d d" "n a b";gap:2px 10px;padding:6px 0}
-  .tdlist li:not(.first){grid-template-areas:"n a b"}
-  .tdlist li:not(.first) .td{display:none}
-  .tdlist .td{grid-area:d;padding-top:4px} .tdlist .tn{grid-area:n} .tdlist .ta{grid-area:a;font-size:14px} .tdlist .tb{grid-area:b}
+  .tdrow{grid-template-columns:minmax(0,1fr) auto 96px;grid-template-areas:"d a b" "n a b";gap:0 10px;padding:9px 2px}
+  .tdlist .td{grid-area:d} .tdlist .tn{grid-area:n;font-size:13.5px;color:var(--ink-soft)} .tdlist .ta{grid-area:a;font-size:14px} .tdlist .tb{grid-area:b}
+  .tdlist .td{font-size:14.5px;color:var(--ink)}
+  .tdx{margin:0 0 8px 2px}.tdx li{margin-right:106px}
   .tdlist .tn small{display:none}
 }
 </style>

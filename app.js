@@ -1001,6 +1001,7 @@ function renderToday(){
   const p=projectTo(end), buf=+doc.budget.buffer||0;
   let bal=t<=from?p.series[0].bal:balanceAt(p.series,addDays(t,-1).getTime()+1);
   if(t<from) bal=null;
+  const startBal=bal;
   const rowsOut=[]; let tin=0, tout=0, todayBal=bal;
   p.series.forEach(x=>{ if(x.date<t||x.date>end||!x.items.length) return;
     const items=[...x.items].sort((a,b)=>(b.amt>0)-(a.amt>0));
@@ -1015,18 +1016,31 @@ function renderToday(){
     :age>0?`Expected from your ${money2(+state.balance||0)} on ${dLabel(from)} and the plan since`
     :rowsOut.some(r=>+r.d===+t)?"After today's payments":"Your starting balance today";
   const day=d=>+d===+t?"Today":+d===+addDays(t,1)?"Tomorrow":d.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"});
-  const kind=i=>i.freq==="spend"?"spending":i.freq==="plan"?"debt plan":i.freq==="loan"?"loan":i.freq==="card"?"card":i.oid?"one-off":i.amt>0?"income":"bill";
-  let last=null;
-  $("tdList").innerHTML=rowsOut.length?rowsOut.map(r=>{
-    const first=+r.d!==last; last=+r.d;
-    const cls=r.bal<0?"neg":r.bal<buf?"low":"";
-    return `<li class="${first?"first":""}"><span class="td">${first?esc(day(r.d)):""}</span>
-      <span class="tn">${esc(r.i.name)}<small>${kind(r.i)}</small></span>
-      <span class="ta ${r.i.amt>0?"pos":""}">${r.i.amt>0?"+":"−"}${money2(Math.abs(r.i.amt))}</span>
-      <b class="tb ${cls}">${money2(r.bal)}</b></li>`; }).join("")
-    :`<li class="none">Nothing comes in or goes out in the next 7 days.</li>`;
-  $("tdFoot").innerHTML=rowsOut.length?`<span>Next 7 days: ${tin?`<b class="pos">+${money(tin)}</b> in, `:""}<b>−${money(tout)}</b> out</span><span>Balance ${dLabel(end)} <b class="${bal<0?"neg":""}">${money2(bal)}</b></span>`:"";
+  const byDay=new Map(); rowsOut.forEach(r=>{ const k=+r.d; if(!byDay.has(k)) byDay.set(k,[]); byDay.get(k).push(r); });
+  let run=startBal;
+  const html=[];
+  for(let k=0;k<7;k++){
+    const d=addDays(t,k), rs=byDay.get(+d)||[];
+    let out=0, inn=0; rs.forEach(r=>{ if(r.i.amt>0) inn+=r.i.amt; else out-=r.i.amt; });
+    if(rs.length) run=rs[rs.length-1].bal;
+    const counts=new Map(); rs.forEach(r=>counts.set(r.i.name,(counts.get(r.i.name)||0)+1));
+    const names=[...counts].map(([n,c])=>c>1?`${n} ×${c}`:n);
+    const what=!rs.length?"Nothing due":names.slice(0,2).join(", ")+(names.length>2?` +${names.length-2} more`:"");
+    const cls=run===null?"":run<0?"neg":run<buf?"low":"";
+    const amt=(inn?`<span class="pos">+${money2(inn)}</span>`:"")+(out?`<span>−${money2(out)}</span>`:"")||`<span class="dash">—</span>`;
+    const detail=rs.length?`<ul class="tdx" hidden>${rs.map(r=>`<li><span>${esc(r.i.name)}</span><span class="${r.i.amt>0?"pos":""}">${r.i.amt>0?"+":"−"}${money2(Math.abs(r.i.amt))}</span></li>`).join("")}</ul>`:"";
+    const tag=rs.length?"button":"div";
+    html.push(`<li class="${rs.length?"has":"nil"}"><${tag} class="tdrow" ${rs.length?`type="button" aria-expanded="false"`:""}>
+      <span class="td">${esc(day(d))}</span><span class="tn">${esc(what)}${rs.length>1?`<small>${rs.length} items</small>`:""}</span>
+      <span class="ta">${amt}</span><b class="tb ${cls}">${run===null?"—":money2(run)}</b></${tag}>${detail}</li>`);
+  }
+  $("tdList").innerHTML=html.join("");
+  $("tdFoot").innerHTML=`<span>Next 7 days: ${tin?`<b class="pos">+${money(tin)}</b> in, `:""}<b>−${money(tout)}</b> out</span><span>Balance ${dLabel(end)} <b class="${bal<0?"neg":""}">${bal===null?"—":money2(bal)}</b></span>`;
 }
+$("tdList").addEventListener("click",e=>{
+  const b=e.target.closest("button.tdrow"); if(!b) return;
+  const x=b.nextElementSibling, open=x.hidden; x.hidden=!open; b.setAttribute("aria-expanded",String(open));
+});
 let spendMore=false;
 function spendRow(x){
   return `<li><span class="sd">${dLabel(parseD(x.date))}</span><span class="sn">${esc(x.name||"Spending")}</span>
