@@ -187,10 +187,10 @@ function project(sc,opt){
   const planRuns=opt.plan==="none"?false:!!debtPlan(opt.plan==="force");   // it pays the loans and cards too
   const from=parseD(sc.start), to=new Date(from); to.setDate(to.getDate()+horizon);
   const map=new Map();
-  const push=(d,name,amt,oid,cat,freq)=>{
+  const push=(d,name,amt,oid,cat,freq,sid)=>{
     const k=iso(d);
     if(!map.has(k)) map.set(k,{date:new Date(d),items:[],delta:0});
-    const e=map.get(k); e.items.push({name,amt,oid,cat:cat||"",freq}); e.delta+=amt;
+    const e=map.get(k); e.items.push(sid?{name,amt,oid,cat:cat||"",freq,sid}:{name,amt,oid,cat:cat||"",freq}); e.delta+=amt;
   };
   sc.inflow.forEach(it=>{ const k=flow(it,"in",A); if(k)
     occurrences(it,from,to).forEach(d=>push(d,it.name||"Income",k*(+it.amount||0),null,it.cat,it.freq)); });
@@ -213,7 +213,7 @@ function project(sc,opt){
   if(A===MAIN) (doc.spends||[]).forEach(x=>{
     if(!x.date||!x.amount) return;
     const d=parseD(x.date); if(d<from||d>to||(opt.skip&&d>=opt.skip[0]&&d<=opt.skip[1])) return;
-    push(d,x.name||"Spending",-Math.abs(+x.amount||0),null,"want","spend");
+    push(d,x.name||"Spending",-Math.abs(+x.amount||0),null,"want","spend",x.id);
   });
   const days=[...map.values()].sort((a,b)=>a.date-b.date);
   let bal=acctStart(sc,A);

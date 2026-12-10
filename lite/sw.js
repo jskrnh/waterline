@@ -1,6 +1,6 @@
 /* Waterline Lite service worker — network first, cache as the offline fallback.
    Plan data never goes through the cache: Supabase is another origin. */
-const CACHE = "waterline-lite-v3";
+const CACHE = "waterline-lite-v4";
 const SHELL = ["/lite/", "/lite/index.html", "/lite/app.js", "/lite/engine.js", "/lite/icon.svg", "/lite/icon-192.png", "/lite/manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith("waterline-lite-") && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

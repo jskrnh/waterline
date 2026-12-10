@@ -47,7 +47,7 @@ const id=()=>Math.random().toString(36).slice(2,9);
 const $=s=>document.getElementById(s);
 function safely(fn){ try{ fn(); }catch(err){ console.error("Waterline:",err); } }
 
-let doc=null, state=null, horizon=180, ledgerRows=40, route="overview", ledgerView="cal", calMonth=null;
+let doc=null, state=null, horizon=180, horizonM=6, ledgerRows=40, route="overview", ledgerView="cal", calMonth=null;
 
 /* ============================================================
    4. MODEL
@@ -350,10 +350,10 @@ function project(sc,opt){
   const planRuns=opt.plan==="none"?false:!!debtPlan(opt.plan==="force");   // it pays the loans and cards too
   const from=parseD(sc.start), to=new Date(from); to.setDate(to.getDate()+horizon);
   const map=new Map();
-  const push=(d,name,amt,oid,cat,freq)=>{
+  const push=(d,name,amt,oid,cat,freq,sid)=>{
     const k=iso(d);
     if(!map.has(k)) map.set(k,{date:new Date(d),items:[],delta:0});
-    const e=map.get(k); e.items.push({name,amt,oid,cat:cat||"",freq}); e.delta+=amt;
+    const e=map.get(k); e.items.push(sid?{name,amt,oid,cat:cat||"",freq,sid}:{name,amt,oid,cat:cat||"",freq}); e.delta+=amt;
   };
   sc.inflow.forEach(it=>{ const k=flow(it,"in",A); if(k)
     occurrences(it,from,to).forEach(d=>push(d,it.name||"Income",k*(+it.amount||0),null,it.cat,it.freq)); });
@@ -376,7 +376,7 @@ function project(sc,opt){
   if(A===MAIN) (doc.spends||[]).forEach(x=>{
     if(!x.date||!x.amount) return;
     const d=parseD(x.date); if(d<from||d>to||(opt.skip&&d>=opt.skip[0]&&d<=opt.skip[1])) return;
-    push(d,x.name||"Spending",-Math.abs(+x.amount||0),null,"want","spend");
+    push(d,x.name||"Spending",-Math.abs(+x.amount||0),null,"want","spend",x.id);
   });
   const days=[...map.values()].sort((a,b)=>a.date-b.date);
   let bal=acctStart(sc,A);
@@ -757,6 +757,12 @@ document.addEventListener("keydown",e=>{
    7. BUDGET  (the driver)
    ============================================================ */
 const spanMonths=()=>Math.max(1,horizon/30.44);
+/* forecast length: 1 month to 3 years, set with the slider on Forecast and kept on this device */
+const HMAX=36, CALDAYS=1096;
+const hLabel=m=>m%12===0?plural(m/12,"year"):m>12?`${m} months (${(m/12).toFixed(1).replace(/\.0$/,"")} years)`:plural(m,"month");
+const hShort=m=>m%12===0?plural(m/12,"year"):plural(m,"month");
+function setHorizon(m){ horizonM=Math.min(HMAX,Math.max(1,Math.round(+m)||6)); horizon=Math.round(horizonM*30.44); }
+try{ setHorizon(+localStorage.getItem("waterline:horizonM")||6); }catch(e){ setHorizon(6); }
 function budgetTotals(sc){
   sc=sc||state;
   const income=sc.inflow.reduce((a,i)=>a+monthly(i,sc.start),0);
@@ -978,7 +984,7 @@ function allowance(){
   const inPer=x=>{ const d=parseD(x.date); return d>=per.start&&d<=per.end; };
   const spends=doc.spends.filter(inPer).sort((x,y)=>y.date.localeCompare(x.date));
   const spent=spends.reduce((a,x)=>a+Math.abs(+x.amount||0),0);
-  const from=parseD(state.start), t0=t<from?from:t, look=Math.max(horizon,90), end=addDays(t0,look);
+  const from=parseD(state.start), t0=t<from?from:t, look=180, end=addDays(t0,look);
   // this period's own spending is left out, so the amount stays put while you log against it
   const p=projectTo(end,{skip:[per.start,per.end]});
   let low={bal:balanceAt(p.series,t0.getTime()),date:t0}, pay=null;
@@ -1316,26 +1322,83 @@ function updateVerdict(p){
     title.textContent="You stay above zero";
     body.textContent=`The tightest moment is ${dLong(p.low.date)} at ${money2(p.low.bal)}. That is your real buffer, not the month-end figure.`; }
 }
+/* Forecast list: one row per day that has money moving, totals combined, tap or Expand all for each
+   payment with the balance after it, and + to log spending on that day */
+const fcOpen=new Set(); let fcAdd="", fcFocus=false;
+const fcForm=k=>`<form class="tdform" data-fcform="${k}" autocomplete="off">
+    <span class="tiny">Log spending on ${dLabel(parseD(k))}</span>
+    <input name="amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount" aria-label="Amount" required>
+    <input name="nm" type="text" maxlength="80" placeholder="What for (optional)" aria-label="What it was for">
+    <button class="btn fill sm" type="submit">Add</button><button class="linkbtn" type="button" data-fccancel>Cancel</button></form>`;
 function ledger(p){
-  const body=$("ledgerBody");
-  const moves=p.series.filter(d=>d.items.length), show=moves.slice(0,ledgerRows);
-  $("moreBtn").style.display=moves.length>ledgerRows?"block":"none";
-  if(!moves.length){
-    body.innerHTML=`<tr><td colspan="4" class="empty">Nothing lands in this window yet.</td></tr>`; return; }
-  body.innerHTML=show.map(d=>{
-    const cls=(+d.date===+p.low.date)?"trough":(d.bal<0?"dip":"");
-    const what=d.items.map(i=>i.oid
-      ? `<span class="pillchip" data-off="${i.oid}" title="Edit this one-off">${esc(i.name)}<button class="x" data-killoff="${i.oid}" aria-label="Remove ${esc(i.name)}">&times;</button></span>`
-      : esc(i.name)).join(d.items.some(i=>i.oid)?" ":", ");
-    return `<tr class="${cls}"><td class="dt">${dLabel(d.date)}</td><td class="mv">${what}</td>
-      <td class="r">${d.delta>=0?"+":""}${money2(d.delta)}</td>
-      <td class="r bal"><b>${money2(d.bal)}</b></td></tr>`;
+  const t=today0(), tk=iso(t), buf=+doc.budget.buffer||0;
+  const balCls=v=>v<0?"neg":v<buf?"low":"";
+  const days=p.series.filter(d=>d.items.length||iso(d.date)===tk), show=days.slice(0,ledgerRows);
+  $("moreBtn").style.display=days.length>ledgerRows?"block":"none";
+  const list=$("fcList");
+  const anyItems=days.some(d=>d.items.length);
+  const allOpen=anyItems&&show.filter(d=>d.items.length).every(d=>fcOpen.has(iso(d.date)));
+  const ex=$("fcExpand"); ex.hidden=!anyItems; ex.textContent=allOpen?"Collapse all":"Expand all"; ex.setAttribute("aria-expanded",String(allOpen));
+  if(!days.length){ list.innerHTML=`<li class="nil"><div class="tdline"><div class="tdrow"><span class="tn">Nothing lands in this window yet.</span></div></div></li>`; return; }
+  const lowK=iso(p.low.date);
+  list.innerHTML=show.map(d=>{
+    const k=iso(d.date), items=[...d.items].sort((a,b)=>(b.amt>0)-(a.amt>0));
+    let out=0, inn=0, rb=d.bal-d.delta; const after=items.map(i=>{ if(i.amt>0) inn+=i.amt; else out-=i.amt; return rb+=i.amt; });
+    const counts=new Map(); items.forEach(i=>counts.set(i.name,(counts.get(i.name)||0)+1));
+    const names=[...counts].map(([n,c])=>c>1?`${n} ×${c}`:n);
+    const what=!items.length?"Nothing due":names.slice(0,2).join(", ")+(names.length>2?` +${names.length-2} more`:"");
+    const amt=(inn?`<span class="pos">+${money2(inn)}</span>`:"")+(out?`<span>−${money2(out)}</span>`:"")||`<span class="dash">—</span>`;
+    const open=items.length&&fcOpen.has(k), tag=items.length?"button":"div";
+    const lbl=k===tk?"Today":d.date.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",year:d.date.getFullYear()!==t.getFullYear()?"numeric":undefined});
+    const detail=open?`<ul class="tdx">${items.map((i,ix)=>`<li><span>${i.oid?`<button class="linkbtn" data-off="${i.oid}" title="Edit this one-off">${esc(i.name)}</button>`:esc(i.name)}${i.sid?` <button class="x" data-fckill="${i.sid}" aria-label="Remove ${esc(i.name)}">&times;</button>`:""}</span>
+      <span class="${i.amt>0?"pos":""}">${i.amt>0?"+":"−"}${money2(Math.abs(i.amt))}</span><b class="${balCls(after[ix])}">${money2(after[ix])}</b></li>`).join("")}</ul>`:"";
+    return `<li class="${items.length?"has":"nil"}${k===lowK?" lowday":""}"><div class="tdline"><${tag} class="tdrow" ${items.length?`type="button" data-fcday="${k}" aria-expanded="${!!open}"`:""}>
+      <span class="td">${esc(lbl)}</span><span class="tn">${esc(what)}${items.length>1?`<small>${items.length} items</small>`:""}${k===lowK?`<small class="lowtag">lowest point</small>`:""}</span>
+      <span class="ta">${amt}</span><b class="tb ${balCls(d.bal)}">${money2(d.bal)}</b></${tag}>
+      <button class="tdadd" type="button" data-fcadd="${k}" aria-label="Log spending on ${esc(lbl)}" title="Log spending">+</button></div>
+      ${detail}${fcAdd===k&&!selDayPanelOwns(k)?fcForm(k):""}</li>`;
   }).join("");
+  const f=list.querySelector(".tdform input[name=amt]"); if(f&&fcFocus){ f.focus({preventScroll:true}); fcFocus=false; }
 }
-/* "−1.8k", "+2.1k", "−150": short enough to read inside a phone-sized day */
+/* the add-spending form shows in the calendar's day panel when the calendar is open, else in the list */
+const selDayPanelOwns=k=>ledgerView==="cal"&&selDay===k;
+document.addEventListener("click",e=>{
+  if(route!=="forecast") return;
+  if(e.target.closest("#fcExpand")){
+    const ks=[...$("fcList").querySelectorAll("[data-fcday]")].map(b=>b.dataset.fcday), all=ks.every(k=>fcOpen.has(k));
+    ks.forEach(k=>all?fcOpen.delete(k):fcOpen.add(k)); ledger(project()); return; }
+  const row=e.target.closest("[data-fcday]"); if(row){ const k=row.dataset.fcday; fcOpen.has(k)?fcOpen.delete(k):fcOpen.add(k); ledger(project()); return; }
+  const add=e.target.closest("[data-fcadd]"); if(add){ fcAdd=fcAdd===add.dataset.fcadd?"":add.dataset.fcadd; fcFocus=!!fcAdd; renderForecast(); return; }
+  if(e.target.closest("[data-fccancel]")){ fcAdd=""; renderForecast(); return; }
+  const kill=e.target.closest("[data-fckill]"); if(kill){ e.stopPropagation();
+    const i=doc.spends.findIndex(x=>x.id===kill.dataset.fckill); if(i<0) return;
+    const [gone]=doc.spends.splice(i,1); renderForecast(); save();
+    undoToast(`Removed ${nameOf(gone,"spending")} (${money2(gone.amount)})`,()=>{ doc.spends.splice(Math.min(i,doc.spends.length),0,gone); renderForecast(); save(); });
+  }
+});
+document.addEventListener("submit",e=>{
+  const f=e.target.closest("[data-fcform]"); if(!f) return; e.preventDefault();
+  const amt=Math.round(Math.abs(+f.elements.amt.value||0)*100)/100; if(!amt){ f.elements.amt.focus(); return; }
+  const date=f.dataset.fcform;
+  if(state.start&&date<state.start){ flag("That's before your starting balance date",2200); return; }
+  doc.spends.push({id:id(),date,amount:amt,name:f.elements.nm.value.trim().slice(0,80)});
+  fcAdd=""; fcOpen.add(date); renderForecast(); save(); flag(`Logged ${money2(amt)}`,1400);
+});
+/* the length slider: redraw as it moves, remember it when let go */
+let hRaf=0;
+function paintHorizon(){ const r=$("hRange"); if(!r) return; r.value=horizonM; $("hVal").textContent=hLabel(horizonM);
+  r.style.setProperty("--p",((horizonM-1)/(HMAX-1)*100)+"%"); r.setAttribute("aria-valuetext",hLabel(horizonM)); }
+$("hRange").addEventListener("input",e=>{ setHorizon(e.target.value); paintHorizon();
+  cancelAnimationFrame(hRaf); hRaf=requestAnimationFrame(renderForecast); });
+$("hRange").addEventListener("change",()=>{ try{ localStorage.setItem("waterline:horizonM",String(horizonM)); }catch(e){} paintPeek&&safely(paintPeek); });
+document.addEventListener("click",e=>{ const j=e.target.closest("[data-hjump]"); if(!j) return;
+  setHorizon(+j.dataset.hjump); paintHorizon(); try{ localStorage.setItem("waterline:horizonM",String(horizonM)); }catch(err){} renderForecast(); });
 function kShort(n){ const a=Math.abs(n), sg=n<0?"−":"+";
   return sg+(a>=1000?(a/1000).toFixed(a>=10000?0:1).replace(/\.0$/,"")+"k":String(Math.round(a))); }
+const calProj=p=>{ const end=addDays(today0(),CALDAYS); return p&&p.to>=end?p:projectTo(end); };
 function renderCalendar(p){
+  const lowKey0=p?iso(p.low.date):"";
+  p=calProj(p);
   const dm=dayMap(p);
   const firstMonth=new Date(p.from.getFullYear(),p.from.getMonth(),1);
   const lastMonth=new Date(p.to.getFullYear(),p.to.getMonth(),1);
@@ -1348,7 +1411,7 @@ function renderCalendar(p){
   $("calMonth").textContent=first.toLocaleDateString("en-CA",{month:"long",year:"numeric"});
   $("calPrev").disabled=first<=firstMonth;
   $("calNext").disabled=first>=lastMonth;
-  const todayKey=iso(new Date()), lowKey=iso(p.low.date);
+  const todayKey=iso(new Date()), lowKey=lowKey0;
   let html="";
   for(let i=0;i<lead;i++) html+=`<div class="cell blank"></div>`;
   for(let day=1;day<=dim;day++){
@@ -1377,26 +1440,30 @@ function renderDayPanel(dm){
   panel.hidden=false;
   const d=parseD(selDay);
   const items=[...e.items].sort((a,b)=>(b.amt>0)-(a.amt>0)||Math.abs(b.amt)-Math.abs(a.amt));
+  let rb=e.bal-e.delta; const after=items.map(i=>rb+=i.amt);
   const freqL=f=>(FREQS.find(x=>x[0]===f)||["",""])[1];
   $("dayPanelBody").innerHTML=`
     <div class="dhead"><div class="h4">${d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"})}</div>
       ${e.delta?`<span class="net ${e.delta>0?"pos":"neg"}">${e.delta>0?"+":""}${money2(e.delta)} net</span>`:""}
       <span class="bal">balance after <b style="${e.bal<0?"color:var(--signal)":""}">${money2(e.bal)}</b></span>
       <button class="x" id="dayClose" aria-label="Close day">&times;</button></div>
-    <ul class="dlist">${items.length?items.map(i=>{
+    <ul class="dlist">${items.length?items.map((i,ix)=>{
       const c=i.amt>0?"gain":(i.cat||"ink-faint");
       const what=i.freq==="spend"?"logged spending":i.freq==="plan"?"debt plan payment":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
         :`${freqL(i.freq).toLowerCase()} ${i.amt>0?"income":"bill"}${i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:""}`;
       const acts=i.oid?`<span class="acts"><button data-editoff="${i.oid}">Edit</button><button class="rm" data-killoff="${i.oid}">Remove</button></span>`
+        :i.sid?`<span class="acts"><button class="rm" data-fckill="${i.sid}">Remove</button></span>`
         :i.freq==="loan"||i.freq==="card"?`<span class="acts"><a href="#/debt" style="font-size:12.5px;color:var(--ink-faint);padding:4px 7px">On Debt</a></span>`
         :`<span class="acts"><a href="#/overview" style="font-size:12.5px;color:var(--ink-faint);padding:4px 7px">On Overview</a></span>`;
       return `<li><i style="background:var(--${c})"></i><span class="nm" title="${esc(i.name)}">${esc(i.name)}<small>${esc(what)}</small></span>
-        <span class="mv ${i.amt>0?"pos":"neg"}">${i.amt>0?"+":"−"}${money2(Math.abs(i.amt))}</span>${acts}</li>`;
+        <span class="mv ${i.amt>0?"pos":"neg"}">${i.amt>0?"+":"−"}${money2(Math.abs(i.amt))}<small class="rb ${after[ix]<0?"neg":""}">${money2(after[ix])}</small></span>${acts}</li>`;
     }).join(""):`<li class="none">Nothing lands on this day.</li>`}</ul>
     <div class="dayadd">
+      <button class="btn fill sm" data-fcadd="${selDay}">Log spending</button>
       <button class="btn ghost sm" data-dayadd="out">Add an expense</button>
       <button class="btn ghost sm" data-dayadd="in">Add income</button>
-    </div>`;
+    </div>${fcAdd===selDay?fcForm(selDay):""}`;
+  const f=$("dayPanelBody").querySelector(".tdform input[name=amt]"); if(f&&fcFocus){ f.focus({preventScroll:true}); fcFocus=false; }
 }
 /* what to draw as the dashed comparison line: a What-if baseline, or else the forecast without the debt plan */
 function forecastGhost(){
@@ -1418,6 +1485,7 @@ function paintPlanBar(){
        <span class="pacts"><button class="chip on" id="planOnBar">Add it to the forecast</button></span>`;
 }
 function renderForecast(){
+  safely(paintHorizon);
   const p=project(), gp=forecastGhost();
   safely(paintPlanBar);
   safely(()=>updateVerdict(p));
@@ -1652,7 +1720,7 @@ function renderPlanCard(){
     <div class="planstats">
       <div><span class="caplabel">Paid to debts each month</span><b>${money2(pv.pay)}</b>
         <small>${dp.replace&&billsMo?`instead of ${money2(billsMo)} in Debt payment bills · ${extra>=0?"+":"−"}${money2(Math.abs(extra))}`:"on top of your other bills"}</small></div>
-      <div><span class="caplabel">Lowest balance (next ${horizon===365?"12":horizon===180?"6":"3"} months)</span><b class="${withP.low.bal<0?"neg":""}">${money2(withP.low.bal)}</b>
+      <div><span class="caplabel">Lowest balance (next ${hShort(horizonM)})</span><b class="${withP.low.bal<0?"neg":""}">${money2(withP.low.bal)}</b>
         <small>without the plan: ${money2(without.low.bal)}</small></div>
       <div><span class="caplabel">Debt-free</span><b>${end}</b><small>${pv.schedule.length} monthly payments</small></div>
     </div>
@@ -2795,7 +2863,7 @@ function paintPeek(){
   let p=null; try{ p=project(); }catch(e){}
   const has=n&&p&&p.series&&p.series.length>1;
   const head=!has?"Add income and bills to see it":p.low.bal<0?`You go under on ${dLabel(p.firstUnder||p.low.date)}`:`Lowest point ${money2(p.low.bal)}`;
-  const sub=!has?"":p.low.bal<0?`Falls to ${money2(p.low.bal)} on ${dLong(p.low.date)}`:`on ${dLong(p.low.date)}, in the next ${Math.round(horizon/30)} months`;
+  const sub=!has?"":p.low.bal<0?`Falls to ${money2(p.low.bal)} on ${dLong(p.low.date)}`:`on ${dLong(p.low.date)}, in the next ${hShort(horizonM)}`;
   const a=$("fcPeek");
   if(a){ a.querySelector(".pk-h").textContent=head; a.querySelector(".pk-h").classList.toggle("neg",has&&p.low.bal<0);
     a.querySelector(".pk-s").textContent=sub; sparkInto(a.querySelector(".spark"),has?p:null); }
@@ -3447,10 +3515,6 @@ document.addEventListener("click",e=>{
     });
     return;
   }
-  const hb=e.target.closest("[data-h]");
-  if(hb){ horizon=+hb.dataset.h; calMonth=null;
-    document.querySelectorAll("[data-h]").forEach(x=>x.classList.toggle("on",x===hb));
-    renderForecast(); save(); return; }
   const vb=e.target.closest("[data-view]");
   if(vb){ ledgerView=vb.dataset.view; renderForecast(); return; }
   if(e.target.id==="calPrev"||e.target.closest("#calPrev")){

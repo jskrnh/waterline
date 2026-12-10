@@ -9,6 +9,24 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.8.0 — 10 December 2026
+
+**Forecast up to 3 years ahead with a slider, a 3-year calendar, and the Forecast page now works like the Today card.**
+
+- **Look-ahead slider.** The 3 / 6 / 12 month buttons are replaced by a slider from 1 month to 3 years,
+  one month at a time. The chart, lowest point and verdict update as you drag. Quick jumps under it:
+  1 mo, 6 mo, 1 yr, 2 yr, 3 yr. Waterline remembers your setting on each device.
+- **Calendar reaches 3 years.** The Forecast calendar can always be browsed 3 years ahead, whatever the
+  slider is set to.
+- **Day panel shows the balance after each payment**, not just at the end of the day, and has a new
+  **Log spending** button next to Add an expense / Add income. Logged spending can be removed there too.
+- **Day-by-day list redesigned to match the Today card:** one row per day, with money in and money out
+  combined and the balance on the right. Tap a day, or **Expand all**, to see each payment with the
+  balance after it. **+** on any day logs spending for that date. One-offs can still be tapped to edit.
+- The Spending money amount now always looks 6 months ahead, so moving the slider doesn't change your
+  weekly number.
+- Offline cache refreshed (v32, Lite v4).
+
 ## 3.7.0 — 10 December 2026
 
 **The Today card gets a full list, a calendar view, and a + on every day to add spending.**
