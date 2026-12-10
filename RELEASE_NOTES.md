@@ -9,6 +9,26 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.5.0 — 10 December 2026
+
+**A weekly or bi-weekly spending amount, worked out from your forecast, with a place to log what you spend.**
+
+- **Spending money card.** The top of Overview now shows how much you have left to spend this week (or
+  these two weeks), on top of the bills already in your plan. It shows how much you've spent so far,
+  a bar that turns amber near the limit and red when you go over, and roughly how much that leaves per day.
+- **Worked out from your forecast.** The amount is the lowest your balance gets from today on, less a
+  buffer, shared across the weeks left until your next pay. If you spend less one week, the rest carries
+  into the next. If your forecast already dips below the buffer, the card says so instead of showing money
+  you don't have.
+- **A buffer you choose.** $0, $50 or $100 with one tap, or any other amount. It starts at $100.
+- **Weekly or Bi-Weekly.** Pick under Settings on the card. Periods start on your pay day by default; you
+  can pick a different start date.
+- **Log spending.** Enter an amount, an optional note and the date. It comes off what's left straight away,
+  and it also comes out of your forecast, so the Forecast, lowest point and calendar all reflect it. Remove
+  an entry with × (with Undo). Earlier weeks' spending is one tap away.
+- Logged spending syncs with your account like the rest of your plan, and Waterline Lite's numbers include it.
+- Offline cache refreshed (v28, Lite v3) so installed apps pick up the update.
+
 ## 3.4.2 — 3 December 2026
 
 **The Debt page shows how it works before you've added anything.**

@@ -1360,6 +1360,51 @@ button,[role="button"],.btn,.chip,.mitem,.aitem{-webkit-user-select:none;user-se
 .legend .lrow .nm,.dlist li .nm{cursor:default}
 .donutbox .mid b.long{font-size:19px}
 .donutbox .mid b.xlong{font-size:15px}
+
+/* spending money: the weekly or bi-weekly amount, and the spending logged against it */
+.spendcard>header .sub{font-variant-numeric:tabular-nums}
+.spendcard #spSetBtn{margin-left:auto}
+.sphero{display:flex;flex-direction:column;gap:2px}
+.spk{font-size:12.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--accent)}
+.spbig{font-size:clamp(38px,6vw,48px);font-weight:600;letter-spacing:-.03em;line-height:1.08;font-variant-numeric:tabular-nums}
+.spbig.neg{color:var(--signal)}
+.spsub{font-size:14.5px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.spbar{height:10px;border-radius:var(--pill);background:var(--paper);overflow:hidden;margin:14px 0 4px}
+.spbar i{display:block;height:100%;width:0;border-radius:inherit;background:var(--gain);transition:width .45s var(--ease-out)}
+.spbar.near i{background:var(--amber)}
+.spbar.over i{background:var(--signal)}
+.spnote{font-size:13.5px;color:var(--ink-faint);line-height:1.5;margin-top:8px;max-width:70ch}
+.spnote b{color:var(--ink-soft);font-weight:600}
+.spset{display:grid;gap:14px;margin-top:16px;padding:16px;border-radius:var(--r-md);background:var(--paper)}
+.spset[hidden]{display:none}
+.spf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.spf>.tiny{min-width:132px;color:var(--ink-soft)}
+.spin{display:inline-flex;align-items:center;gap:4px;font-size:14px;color:var(--ink-soft)}
+.spin input,.spf input[type=date]{font-family:var(--font);font-size:16px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;
+  background:var(--panel);color:var(--ink);font-variant-numeric:tabular-nums}
+.spin input{width:92px}
+.splog{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) auto auto;gap:8px;margin-top:18px;padding-top:18px;border-top:1px solid var(--hair)}
+.splog input{font-family:var(--font);font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;
+  background:var(--panel);color:var(--ink);min-width:0;font-variant-numeric:tabular-nums}
+.splog input:focus,.spin input:focus,.spf input[type=date]:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent)}
+.splog .btn{white-space:nowrap}
+.splist{list-style:none;margin:10px 0 0;padding:0}
+.splist li{display:grid;grid-template-columns:62px minmax(0,1fr) auto 34px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--hair);font-size:15px}
+.splist li:last-child{border-bottom:0}
+.splist .sd{font-size:13px;color:var(--ink-faint);font-variant-numeric:tabular-nums}
+.splist .sn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.splist b{font-weight:500;font-variant-numeric:tabular-nums}
+.splist .x{width:34px;height:34px;border:0;background:none;color:var(--ink-faint);font-size:19px;cursor:pointer;border-radius:50%}
+@media (hover:hover) and (pointer:fine){.splist .x:hover{background:var(--paper);color:var(--signal)}}
+.splist li.none{display:block;color:var(--ink-faint);font-size:14px;border:0}
+#spOld:not(:empty){opacity:.85}
+.spendcard #spMore{margin-top:6px;padding:6px 0}
+@media(max-width:760px){
+  .splog{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .splog #spName{grid-column:1/-1;grid-row:2}
+  .splog .btn{grid-column:1/-1}
+  .spf>.tiny{min-width:100%}
+}
 </style>
 </head>
 <body>
@@ -1597,6 +1642,34 @@ button,[role="button"],.btn,.chip,.mitem,.aitem{-webkit-user-select:none;user-se
         <span class="pk-go">See the day-by-day forecast <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
       <div id="uncatFlag" class="advonly"></div>
+
+      <div class="card spendcard" id="spendCard">
+        <header><h2 class="h3">Spending money</h2><span class="sub" id="spRange"></span>
+          <button class="chip" id="spSetBtn" aria-expanded="false" aria-controls="spSet">Settings</button></header>
+        <div class="body">
+          <div class="sphero" aria-live="polite"><span class="spk" id="spKicker">Spending money</span><b class="spbig" id="spLeft"></b><span class="spsub" id="spSub"></span></div>
+          <div class="spbar" id="spBar" role="progressbar" aria-label="Spent so far" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+          <p class="spnote" id="spNote"></p>
+          <div class="spset" id="spSet" hidden>
+            <div class="spf"><span class="tiny">Budget for</span><span class="chiprow">
+              <button class="chip" data-sper="weekly">Weekly</button><button class="chip" data-sper="biweekly">Bi-Weekly</button></span></div>
+            <div class="spf"><span class="tiny">Keep a buffer of</span><span class="chiprow">
+              <button class="chip" data-sbuf="0">$0</button><button class="chip" data-sbuf="50">$50</button><button class="chip" data-sbuf="100">$100</button>
+              <label class="spin">or $<input id="spBuf" type="number" min="0" step="10" inputmode="numeric" placeholder="Other" aria-label="Other buffer amount"></label></span></div>
+            <div class="spf"><label class="tiny" for="spStart">This period started on</label><input type="date" id="spStart">
+              <button class="linkbtn" id="spStartReset" hidden>Use my pay day</button></div>
+          </div>
+          <form class="splog" id="spLog" autocomplete="off">
+            <input id="spAmt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount" aria-label="Amount spent">
+            <input id="spName" type="text" maxlength="80" placeholder="What for (optional)" aria-label="What it was for">
+            <input id="spDate" type="date" aria-label="Date spent">
+            <button class="btn fill sm" type="submit">Log spending</button>
+          </form>
+          <ul class="splist" id="spList"></ul>
+          <ul class="splist" id="spOld"></ul>
+          <button class="linkbtn" id="spMore" aria-controls="spOld" hidden></button>
+        </div>
+      </div>
 
       <div class="card" id="seedCard">
         <header><h2 class="h3">Starting point</h2><span class="sub">where the forecast begins</span>

@@ -32,6 +32,7 @@ const local=(()=>{
    3. HELPERS
    ============================================================ */
 const FREQS=[["weekly","Weekly"],["biweekly","Bi-Weekly"],["monthly","Monthly"],["quarterly","Every 3 months"],["yearly","Yearly"]];
+const BLEN={weekly:7,biweekly:14};       // spending-money period lengths, in days
 const CATS=[["","No category"],["need","Need"],["want","Want"],["debt","Debt payment"]];
 const CATLABEL={need:"Need",want:"Want",debt:"Debt payment","":"Uncategorised"};
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
@@ -70,7 +71,8 @@ function seedState(){
 function baseDoc(sc,debts){
   return{ scenarios:[sc], activeId:sc.id, baseId:sc.id, compare:false,
     debts:debts||[], loans:[], split:{need:70,want:20,save:10}, payoffMonths:36, seen:false, theme:"system", seedSet:true,
-    debtPlan:{on:false,start:"",replace:true}, wealth:wealthDefaults() };
+    debtPlan:{on:false,start:"",replace:true}, wealth:wealthDefaults(),
+    budget:{period:"weekly",buffer:100,anchor:""}, spends:[] };
 }
 function seedDoc(){
   const d=baseDoc(seedState(),[
@@ -135,6 +137,13 @@ function normalise(raw){
   d.wealth=wealthDefaults(d.wealth);
   d.debtPlan.on=!!d.debtPlan.on; if(typeof d.debtPlan.replace!=="boolean") d.debtPlan.replace=true;
   if(typeof d.debtPlan.start!=="string") d.debtPlan.start="";
+  /* spending money: a weekly or bi-weekly allowance, and the extra spending logged against it */
+  if(!d.budget||typeof d.budget!=="object") d.budget={};
+  if(!BLEN[d.budget.period]) d.budget.period="weekly";
+  if(typeof d.budget.buffer!=="number"||!(d.budget.buffer>=0)) d.budget.buffer=100;
+  if(typeof d.budget.anchor!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(d.budget.anchor)) d.budget.anchor="";
+  d.spends=(Array.isArray(d.spends)?d.spends:[]).filter(x=>x&&typeof x==="object"&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||""));
+  d.spends.forEach(x=>{ if(!x.id)x.id=id(); x.amount=Math.abs(+x.amount||0); x.name=typeof x.name==="string"?x.name.slice(0,80):""; });
   d.seen=!!d.seen;
   /* plans saved before the pill existed: treat the balance as set once anything has been entered */
   if(typeof d.seedSet!=="boolean") d.seedSet=hasEntries(d)||d.scenarios.some(sc=>(+sc.balance||0)!==0);
@@ -362,6 +371,12 @@ function project(sc,opt){
     if(!o.date||!o.amount||acctOf(o)!==A) return;
     const d=parseD(o.date); if(d<from||d>to) return;
     push(d,o.name||"One-off",(o.dir==="in"?1:-1)*Math.abs(+o.amount||0),o.id,o.cat);
+  });
+  /* spending logged on the Overview's Spending money card: real money gone, so every plan carries it */
+  if(A===MAIN) (doc.spends||[]).forEach(x=>{
+    if(!x.date||!x.amount) return;
+    const d=parseD(x.date); if(d<from||d>to||(opt.skip&&d>=opt.skip[0]&&d<=opt.skip[1])) return;
+    push(d,x.name||"Spending",-Math.abs(+x.amount||0),null,"want","spend");
   });
   const days=[...map.values()].sort((a,b)=>a.date-b.date);
   let bal=acctStart(sc,A);
@@ -653,7 +668,7 @@ function cwDetail(){
       </div>
       ${items.length?`<ul class="dlist">${items.map(i=>{
         const c=i.amt>0?"gain":(i.cat||"ink-faint");
-        const what=i.freq==="plan"?"debt plan payment":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
+        const what=i.freq==="spend"?"logged spending":i.freq==="plan"?"debt plan payment":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
           :`${freqL(i.freq).toLowerCase()} ${i.amt>0?"income":"bill"}${i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:""}`;
         return `<li style="grid-template-columns:9px minmax(0,1fr) auto"><i style="background:var(--${c})"></i>
           <span class="nm" title="${esc(i.name)}">${esc(i.name)}<small>${esc(what)}</small></span>
@@ -929,7 +944,107 @@ function renderBudget(){
   rows("in"); rows("out");
   paintHeadTotals();
   budgetFigures();
+  safely(renderSpend);
 }
+/* ============================================================
+   7b. SPENDING MONEY
+   A weekly or bi-weekly amount that's safe to spend on top of the plan. It comes from the forecast:
+   the lowest the balance goes from today on, less a buffer, shared across the periods left before
+   the next pay lands. Spending logged here is taken off that amount and out of the forecast.
+   ============================================================ */
+const addDays=(d,n)=>{ const x=new Date(d); x.setDate(x.getDate()+n); return x; };
+const dayGap=(a,b)=>Math.round((b-a)/864e5);
+/* where periods start unless the person picks a day: the latest pay day, the next one, or else Monday */
+function payAnchor(){
+  const t=today0(); let last=null, next=null;
+  state.inflow.forEach(it=>{ if(acctOf(it)!==MAIN||!(+it.amount>0)) return;
+    occurrences(it,addDays(t,-62),addDays(t,62)).forEach(d=>{
+      if(d<=t){ if(!last||d>last) last=d; } else if(!next||d<next) next=d; }); });
+  return last||next||addDays(t,-((t.getDay()+6)%7));
+}
+function spendPeriod(at){
+  const b=doc.budget, len=BLEN[b.period]||7, a=b.anchor?parseD(b.anchor):payAnchor();
+  const start=addDays(a,Math.floor(dayGap(a,at)/len)*len);
+  return{start,end:addDays(start,len-1),len};
+}
+function allowance(){
+  const t=today0(), b=doc.budget, per=spendPeriod(t);
+  const inPer=x=>{ const d=parseD(x.date); return d>=per.start&&d<=per.end; };
+  const spends=doc.spends.filter(inPer).sort((x,y)=>y.date.localeCompare(x.date));
+  const spent=spends.reduce((a,x)=>a+Math.abs(+x.amount||0),0);
+  const from=parseD(state.start), t0=t<from?from:t, look=Math.max(horizon,90), end=addDays(t0,look);
+  // this period's own spending is left out, so the amount stays put while you log against it
+  const was=horizon; let p;
+  try{ horizon=Math.max(horizon,dayGap(from,end)); p=project(state,{skip:[per.start,per.end]}); }finally{ horizon=was; }
+  let low={bal:balanceAt(p.series,t0.getTime()),date:t0}, pay=null;
+  p.series.forEach(x=>{ if(x.date<=t0||x.date>end) return;
+    if(x.bal<low.bal) low={bal:x.bal,date:x.date};
+    if(!pay&&x.items.some(i=>i.amt>0&&!i.oid)) pay=x.date; });
+  const n=Math.max(1,Math.ceil(dayGap(per.start,pay||end)/per.len));
+  const spare=low.bal-(+b.buffer||0);
+  const total=Math.max(0,Math.floor(spare/n));
+  return{per,spends,spent,total,left:total-spent,daysLeft:dayGap(t,per.end)+1,low,spare,n,pay};
+}
+let spendMore=false;
+function spendRow(x){
+  return `<li><span class="sd">${dLabel(parseD(x.date))}</span><span class="sn">${esc(x.name||"Spending")}</span>
+    <b>−${money2(x.amount)}</b><button class="x" data-killspend="${x.id}" aria-label="Remove ${esc(x.name||"spending")} ${money2(x.amount)}">&times;</button></li>`;
+}
+function renderSpend(){
+  const card=$("spendCard"); if(!card) return;
+  const b=doc.budget, wk=b.period==="weekly";
+  card.querySelectorAll("[data-sper]").forEach(c=>{ const on=c.dataset.sper===b.period; c.classList.toggle("on",on); c.setAttribute("aria-pressed",String(on)); });
+  card.querySelectorAll("[data-sbuf]").forEach(c=>{ const on=+c.dataset.sbuf===b.buffer; c.classList.toggle("on",on); c.setAttribute("aria-pressed",String(on)); });
+  if(document.activeElement!==$("spBuf")) $("spBuf").value=[0,50,100].includes(b.buffer)?"":b.buffer;
+  if(document.activeElement!==$("spStart")) $("spStart").value=iso(spendPeriod(today0()).start);
+  $("spStartReset").hidden=!b.anchor;
+  if(!$("spDate").value) $("spDate").value=iso(today0());
+  const has=state.inflow.length+state.outflow.length>0;
+  const a=allowance(), per=a.per;
+  $("spRange").textContent=`${dLabel(per.start)} – ${dLabel(per.end)}`;
+  $("spKicker").textContent=!has?"Spending money":a.left<0?(wk?"Over this week by":"Over these two weeks by"):(wk?"Left to spend this week":"Left to spend these two weeks");
+  const big=$("spLeft"); big.textContent=has?money(Math.abs(a.left)):"—"; big.classList.toggle("neg",has&&a.left<0);
+  const perDay=a.left>0&&a.daysLeft>1?` · about ${money(a.left/a.daysLeft)} a day for ${plural(a.daysLeft,"day")}`:"";
+  $("spSub").textContent=!has?"":`${money(a.spent)} spent of ${money(a.total)}${perDay}`;
+  const bar=$("spBar"); bar.hidden=!has||!a.total&&!a.spent;
+  const pct=a.total?Math.min(100,a.spent/a.total*100):(a.spent?100:0);
+  bar.firstElementChild.style.width=pct+"%"; bar.classList.toggle("over",a.left<0); bar.classList.toggle("near",a.left>=0&&pct>=80);
+  bar.setAttribute("aria-valuenow",String(Math.round(pct)));
+  const buf=b.buffer?`, less your ${money(b.buffer)} buffer`:"";
+  const split=a.n>1?`, shared over the ${plural(a.n,wk?"week":"two-week period")} until ${a.pay?`your next pay on ${dLabel(a.pay)}`:"the end of the forecast"}`:"";
+  $("spNote").innerHTML=!has?"Add your income and bills below and Waterline works out how much you can spend each week, on top of the bills, without dipping below your buffer."
+    :a.spare<=0?`<b>Nothing spare right now.</b> Your forecast drops to ${money(a.low.bal)} on ${dLabel(a.low.date)}, which is ${b.buffer?`below your ${money(b.buffer)} buffer`:"as low as it can go"}. Anything you log still comes off the forecast.`
+    :`This is on top of the bills in your plan. Your balance's lowest point from today is ${money(a.low.bal)} on ${dLabel(a.low.date)}${buf}${split}. Unspent money carries forward.`;
+  const older=doc.spends.filter(x=>parseD(x.date)<per.start).sort((x,y)=>y.date.localeCompare(x.date));
+  $("spList").innerHTML=a.spends.map(spendRow).join("")||(has?`<li class="none">Nothing logged ${wk?"this week":"in these two weeks"} yet.</li>`:"");
+  $("spOld").innerHTML=spendMore?older.slice(0,40).map(spendRow).join(""):"";
+  const m=$("spMore"); m.hidden=!older.length; m.textContent=spendMore?"Hide earlier spending":`Show earlier spending (${older.length})`;
+  m.setAttribute("aria-expanded",String(spendMore));
+}
+function spendChanged(){ safely(renderSpend); save(); }
+$("spendCard").addEventListener("click",e=>{
+  const per=e.target.closest("[data-sper]"); if(per){ doc.budget.period=per.dataset.sper; spendChanged(); return; }
+  const bf=e.target.closest("[data-sbuf]"); if(bf){ doc.budget.buffer=+bf.dataset.sbuf; spendChanged(); return; }
+  if(e.target.closest("#spStartReset")){ doc.budget.anchor=""; spendChanged(); flag("Periods start on pay day",1400); return; }
+  if(e.target.closest("#spMore")){ spendMore=!spendMore; safely(renderSpend); return; }
+  if(e.target.closest("#spSetBtn")){ const s=$("spSet"), open=s.hidden; s.hidden=!open; e.target.closest("#spSetBtn").setAttribute("aria-expanded",String(open)); return; }
+  const k=e.target.closest("[data-killspend]"); if(k){
+    const i=doc.spends.findIndex(x=>x.id===k.dataset.killspend); if(i<0) return;
+    const [gone]=doc.spends.splice(i,1); spendChanged();
+    undoToast(`Removed ${nameOf(gone,"spending")} (${money2(gone.amount)})`,()=>{ doc.spends.splice(Math.min(i,doc.spends.length),0,gone); safely(renderSpend); });
+  }
+});
+$("spBuf").addEventListener("change",e=>{ const v=Math.max(0,Math.round(+e.target.value||0)); doc.budget.buffer=v; e.target.blur(); spendChanged(); });
+$("spStart").addEventListener("change",e=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) return; doc.budget.anchor=e.target.value; e.target.blur(); spendChanged(); });
+$("spLog").addEventListener("submit",e=>{
+  e.preventDefault();
+  const amt=Math.round(Math.abs(+$("spAmt").value||0)*100)/100;
+  if(!amt){ $("spAmt").focus(); flag("Enter an amount",1400); return; }
+  const date=/^\d{4}-\d{2}-\d{2}$/.test($("spDate").value)?$("spDate").value:iso(today0());
+  doc.spends.push({id:id(),date,amount:amt,name:$("spName").value.trim().slice(0,80)});
+  $("spAmt").value=""; $("spName").value=""; $("spDate").value=iso(today0());
+  spendChanged(); flag(`Logged ${money2(amt)}`,1400); $("spAmt").focus({preventScroll:true});
+});
 /* Everything on Overview that is worked out from the rows: tiles, pie, the month in one line. */
 function budgetFigures(){
   const {income,t,out,save}=budgetTotals(), sp=doc.split;
@@ -1169,7 +1284,7 @@ function renderDayPanel(dm){
       <button class="x" id="dayClose" aria-label="Close day">&times;</button></div>
     <ul class="dlist">${items.length?items.map(i=>{
       const c=i.amt>0?"gain":(i.cat||"ink-faint");
-      const what=i.freq==="plan"?"debt plan payment":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
+      const what=i.freq==="spend"?"logged spending":i.freq==="plan"?"debt plan payment":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
         :`${freqL(i.freq).toLowerCase()} ${i.amt>0?"income":"bill"}${i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:""}`;
       const acts=i.oid?`<span class="acts"><button data-editoff="${i.oid}">Edit</button><button class="rm" data-killoff="${i.oid}">Remove</button></span>`
         :i.freq==="loan"||i.freq==="card"?`<span class="acts"><a href="#/debt" style="font-size:12.5px;color:var(--ink-faint);padding:4px 7px">On Debt</a></span>`
@@ -2574,6 +2689,7 @@ function sparkInto(svg,p){
     `<circle cx="${X(p.low.date.getTime())}" cy="${Y(p.low.bal)}" r="4" fill="var(--signal)" stroke="var(--panel)" stroke-width="1.5"/>`;
 }
 function paintPeek(){
+  if(route==="overview") safely(renderSpend);
   const n=state.inflow.length+state.outflow.length+(state.oneoffs||[]).length;
   let p=null; try{ p=project(); }catch(e){}
   const has=n&&p&&p.series&&p.series.length>1;
@@ -2795,6 +2911,8 @@ function fingerprint(d){
       +L.payment||0,L.first||"",L.freq||"",L.acct||"",!!L.fc]):undefined,
     dp:d.debtPlan?[!!d.debtPlan.on,d.debtPlan.start||"",d.debtPlan.replace!==false]:null,
     sp:d.split,pm:d.payoffMonths,
+    bg:d.budget&&(d.budget.period!=="weekly"||d.budget.buffer!==100||d.budget.anchor)?[d.budget.period,d.budget.buffer,d.budget.anchor]:undefined,
+    sd:(d.spends||[]).length?d.spends.map(x=>[x.date,+x.amount||0,x.name||""]):undefined,
     w:d.wealth?[d.wealth.assets,d.wealth.liabs,d.wealth.goals,d.wealth.proj,d.wealth.history]:null});
 }
 function planBlurb(d,at){

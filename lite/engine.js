@@ -209,6 +209,12 @@ function project(sc,opt){
     const d=parseD(o.date); if(d<from||d>to) return;
     push(d,o.name||"One-off",(o.dir==="in"?1:-1)*Math.abs(+o.amount||0),o.id,o.cat);
   });
+  /* spending logged on the Overview's Spending money card: real money gone, so every plan carries it */
+  if(A===MAIN) (doc.spends||[]).forEach(x=>{
+    if(!x.date||!x.amount) return;
+    const d=parseD(x.date); if(d<from||d>to||(opt.skip&&d>=opt.skip[0]&&d<=opt.skip[1])) return;
+    push(d,x.name||"Spending",-Math.abs(+x.amount||0),null,"want","spend");
+  });
   const days=[...map.values()].sort((a,b)=>a.date-b.date);
   let bal=acctStart(sc,A);
   const series=[{date:new Date(from),bal,items:[],delta:0}];
@@ -298,6 +304,8 @@ function fingerprint(d){
       +L.payment||0,L.first||"",L.freq||"",L.acct||"",!!L.fc]):undefined,
     dp:d.debtPlan?[!!d.debtPlan.on,d.debtPlan.start||"",d.debtPlan.replace!==false]:null,
     sp:d.split,pm:d.payoffMonths,
+    bg:d.budget&&(d.budget.period!=="weekly"||d.budget.buffer!==100||d.budget.anchor)?[d.budget.period,d.budget.buffer,d.budget.anchor]:undefined,
+    sd:(d.spends||[]).length?d.spends.map(x=>[x.date,+x.amount||0,x.name||""]):undefined,
     w:d.wealth?[d.wealth.assets,d.wealth.liabs,d.wealth.goals,d.wealth.proj,d.wealth.history]:null});
 }
 export{fingerprint,step,occurrences,MAIN,acctOf,flow,monthly,ended,project,dayMap,debtFacts,debtPlan,amortize,loanDebts};

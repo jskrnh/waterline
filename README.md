@@ -442,3 +442,17 @@ sign-in works because the page runs in Chrome rather than a WebView.
   Both skip loans while the debt plan runs, because the plan already pays them.
 - The fingerprint only includes `ln` when there are loans, so plans without them keep the same fingerprint.
 
+
+---
+
+## Update — December 2026: spending money (3.5.0)
+
+- `doc.budget = {period: "weekly"|"biweekly", buffer, anchor}` (anchor empty = periods start on the latest
+  or next pay day) and `doc.spends = [{id, date, amount, name}]`. Both are plan-wide, not per scenario.
+- `project()` takes logged spends off the main account like one-off bills (`freq: "spend"`), so every page
+  includes them. `opt.skip = [from, to]` leaves a date range out; the card uses it for the current period.
+- `allowance()`: lowest projected balance from today (looking at least 90 days ahead), minus the buffer,
+  divided by the periods from this one's start until the next income, rounded down to whole dollars.
+  Left = that minus what's logged this period.
+- The fingerprint only includes `bg` / `sd` when they differ from the defaults, so older plans keep theirs.
+  `lite/engine.js` carries the same `project()` and `fingerprint()` changes.
