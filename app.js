@@ -1021,7 +1021,7 @@ function renderToday(){
   $("tdSub").textContent=todayBal===null?`Your plan starts on ${dLabel(from)}.`
     :age>0?`Expected from your ${money2(+state.balance||0)} on ${dLabel(from)} and the plan since`
     :rowsOut.some(r=>+r.d===+t)?"After today's payments":"Your starting balance today";
-  const day=d=>+d===+t?"Today":+d===+addDays(t,1)?"Tomorrow":d.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"});
+  const day=d=>+d===+t?"Today":+d===+addDays(t,1)?"Tomorrow":d.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",year:d.getFullYear()!==t.getFullYear()?"numeric":undefined});
   const byDay=new Map(); rowsOut.forEach(r=>{ const k=+r.d; if(!byDay.has(k)) byDay.set(k,[]); byDay.get(k).push(r); });
   let run=startBal; const days=[];
   for(let k=0;k<7;k++){
@@ -1058,28 +1058,49 @@ function renderToday(){
         <span class="ta">${amt(x)}</span><b class="tb ${balCls(x.bal)}">${x.bal===null?"—":money2(x.bal)}</b></${tag}>${addBtn(x)}</div>
         ${open?detail(x):""}${form(x)}</li>`; }).join("");
   }else{
-    if(!days.some(x=>iso(x.d)===tdSel)) tdSel=iso(t);
-    $("tdCal").innerHTML=`<div class="tdgrid">${days.map(x=>{ const k=iso(x.d);
-      return `<button type="button" class="tdcell ${k===tdSel?"on":""} ${x.rs.length?"":"quiet"}" data-tdsel="${k}" aria-pressed="${k===tdSel}">
-        <span class="cw">${x.d.toLocaleDateString("en-CA",{weekday:"short"})}</span><span class="cd">${x.d.getDate()}</span>
-        <span class="co">${x.out?both(`−${money(x.out)}`,short(-x.out)):x.inn?"":"—"}</span>${x.inn?`<span class="ci pos">${both(`+${money(x.inn)}`,"+"+short(x.inn))}</span>`:""}
-        <b class="cb ${balCls(x.bal)}">${x.bal===null?"—":both(money(x.bal),short(x.bal))}</b></button>`; }).join("")}</div>`+
-      (()=>{ const x=days.find(y=>iso(y.d)===tdSel);
+    /* a month at a time, from this month to 3 years ahead */
+    const cp=projectTo(new Date(t.getFullYear(),t.getMonth()+37,0)), dm=dayMap(cp);
+    const first=new Date(t.getFullYear(),t.getMonth(),1), last=new Date(t.getFullYear(),t.getMonth()+36,1);
+    if(!tdMonth||tdMonth<first) tdMonth=first; if(tdMonth>last) tdMonth=last;
+    const y=tdMonth.getFullYear(), mo=tdMonth.getMonth(), nd=new Date(y,mo+1,0).getDate(), lead=tdMonth.getDay();
+    const inMonth=k=>{ const d=parseD(k); return d.getFullYear()===y&&d.getMonth()===mo; };
+    if(!tdSel||!inMonth(tdSel)) tdSel=(y===t.getFullYear()&&mo===t.getMonth())?iso(t):iso(tdMonth);
+    const entry=d=>{ const k=iso(d), e=dm.get(k); if(!e) return {d,rs:[],out:0,inn:0,bal:null};
+      let rb=e.bal-e.delta, out=0, inn=0;
+      const rs=[...e.items].sort((a,b)=>(b.amt>0)-(a.amt>0)).map(i=>{ if(i.amt>0) inn+=i.amt; else out-=i.amt; return {d,i,bal:rb+=i.amt}; });
+      return {d,rs,out,inn,bal:e.bal}; };
+    const cells=[]; for(let i=0;i<lead;i++) cells.push(`<span class="tdcell pad" aria-hidden="true"></span>`);
+    for(let n=1;n<=nd;n++){
+      const d=new Date(y,mo,n), k=iso(d), x=entry(d), past=d<t;
+      cells.push(`<button type="button" class="tdcell ${k===tdSel?"on":""} ${k===iso(t)?"today":""} ${past?"past":""} ${x.rs.length?"":"quiet"}" data-tdsel="${k}" aria-pressed="${k===tdSel}" aria-label="${esc(dLong(d))}">
+        <span class="cd">${n}</span>
+        <span class="co">${x.out?both(`−${money(x.out)}`,short(-x.out).replace("$","")):""}</span>${x.inn?`<span class="ci pos">${both(`+${money(x.inn)}`,"+"+short(x.inn).replace("$",""))}</span>`:""}
+        <b class="cb ${balCls(x.bal)}">${x.bal===null?"":both(money(x.bal),short(x.bal))}</b></button>`);
+    }
+    const atFirst=+tdMonth===+first, atLast=+tdMonth===+last;
+    $("tdCal").innerHTML=`<div class="tdmnav"><button type="button" class="iconbtn" data-tdmon="-1" aria-label="Previous month" ${atFirst?"disabled":""}>&lsaquo;</button>
+        <b>${tdMonth.toLocaleDateString("en-CA",{month:"long",year:"numeric"})}</b>
+        <button type="button" class="iconbtn" data-tdmon="1" aria-label="Next month" ${atLast?"disabled":""}>&rsaquo;</button>
+        ${atFirst?"":`<button type="button" class="linkbtn" data-tdmon="0">This month</button>`}</div>
+      <div class="tdgrid tdmonth"><span class="tdwk">Sun</span><span class="tdwk">Mon</span><span class="tdwk">Tue</span><span class="tdwk">Wed</span><span class="tdwk">Thu</span><span class="tdwk">Fri</span><span class="tdwk">Sat</span>${cells.join("")}</div>`+
+      (()=>{ const x=entry(parseD(tdSel));
         return `<div class="tdsel"><div class="tdselh"><b>${esc(day(x.d))}</b><span>Balance after <b class="${balCls(x.bal)}">${x.bal===null?"—":money2(x.bal)}</b></span>
-          ${tdAdd===tdSel?"":`<button class="chip" type="button" data-tdadd="${tdSel}">+ Add spending</button>`}</div>
-          ${x.rs.length?detail(x):`<p class="tiny">Nothing due this day.</p>`}${form(x)}</div>`; })();
+          ${tdAdd===tdSel||x.bal===null?"":`<button class="chip" type="button" data-tdadd="${tdSel}">+ Add spending</button>`}</div>
+          ${x.rs.length?detail(x):`<p class="tiny">${x.bal===null?"Before your starting balance.":"Nothing due this day."}</p>`}${form(x)}</div>`; })();
   }
   const f=card.querySelector(".tdform input[name=amt]"); if(f&&tdFocus){ f.focus({preventScroll:true}); tdFocus=false; }
   $("tdFoot").innerHTML=`<span>Next 7 days: ${tin?`<b class="pos">+${money(tin)}</b> in, `:""}<b>−${money(tout)}</b> out</span><span>Balance ${dLabel(end)} <b class="${bal<0?"neg":""}">${bal===null?"—":money2(bal)}</b></span>`;
 }
 let tdView=(()=>{ try{ return localStorage.getItem("waterline:todayView")||"list"; }catch(e){ return "list"; } })();
-const tdOpen=new Set(); let tdSel="", tdAdd="", tdFocus=false;
+const tdOpen=new Set(); let tdSel="", tdAdd="", tdFocus=false, tdMonth=null;
 $("todayCard").addEventListener("click",e=>{
   const v=e.target.closest("[data-tdview]"); if(v){ tdView=v.dataset.tdview; try{ localStorage.setItem("waterline:todayView",tdView); }catch(_){} safely(renderToday); return; }
   if(e.target.closest("#tdExpand")){
     const ks=[...$("tdList").querySelectorAll("[data-tdday]")].map(b=>b.dataset.tdday), all=ks.every(k=>tdOpen.has(k));
     ks.forEach(k=>all?tdOpen.delete(k):tdOpen.add(k)); safely(renderToday); return; }
   const row=e.target.closest("[data-tdday]"); if(row){ const k=row.dataset.tdday; tdOpen.has(k)?tdOpen.delete(k):tdOpen.add(k); safely(renderToday); return; }
+  const mon=e.target.closest("[data-tdmon]"); if(mon){ const n=+mon.dataset.tdmon, t=today0();
+    tdMonth=n?new Date(tdMonth.getFullYear(),tdMonth.getMonth()+n,1):new Date(t.getFullYear(),t.getMonth(),1); tdSel=""; tdAdd=""; safely(renderToday); return; }
   const sel=e.target.closest("[data-tdsel]"); if(sel){ tdSel=sel.dataset.tdsel; if(tdAdd&&tdAdd!==tdSel) tdAdd=""; safely(renderToday); return; }
   const add=e.target.closest("[data-tdadd]"); if(add){ tdAdd=tdAdd===add.dataset.tdadd?"":add.dataset.tdadd; tdFocus=!!tdAdd; safely(renderToday); return; }
   if(e.target.closest("[data-tdcancel]")){ tdAdd=""; safely(renderToday); }

@@ -9,6 +9,19 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.8.1 — 10 December 2026
+
+**The Today card's calendar now covers 3 years, not just 7 days.**
+
+- Calendar view on the Today card is now a month calendar. Use ‹ › to move month by month, from this
+  month up to 3 years ahead; "This month" jumps back.
+- Each day shows what goes out, what comes in and the balance at the end of the day. Today has an outline;
+  past days are faded.
+- Tap any day to see its payments with the balance after each one, and **+ Add spending** to log spending
+  on that day.
+- List view is unchanged: the coming 7 days.
+- Offline cache refreshed (v33).
+
 ## 3.8.0 — 10 December 2026
 
 **Forecast up to 3 years ahead with a slider, a 3-year calendar, and the Forecast page now works like the Today card.**
