@@ -1405,6 +1405,37 @@ button,[role="button"],.btn,.chip,.mitem,.aitem{-webkit-user-select:none;user-se
   .splog .btn{grid-column:1/-1}
   .spf>.tiny{min-width:100%}
 }
+
+/* Today: balance today and the next seven days */
+.todaycard>header .sub{font-variant-numeric:tabular-nums}
+.todaycard>header a{margin-left:auto;font-size:14px;font-weight:500}
+.tdhero{display:flex;flex-direction:column;gap:2px;margin-bottom:14px}
+.tdhero .spk{color:var(--accent)}
+.tdlist{list-style:none;margin:0;padding:0}
+.tdlist li{display:grid;grid-template-columns:104px minmax(0,1fr) auto 112px;align-items:baseline;gap:4px 12px;padding:8px 0;font-size:15px;
+  border-top:1px solid transparent}
+.tdlist li.first{border-top-color:var(--hair)}
+.tdlist li:first-child{border-top-color:transparent}
+.tdlist .td{font-size:13px;font-weight:600;color:var(--ink-soft)}
+.tdlist .tn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tdlist .tn small{margin-left:8px;font-size:12px;color:var(--ink-faint)}
+.tdlist .ta,.tdlist .tb{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tdlist .ta{color:var(--ink-soft)}
+.tdlist .ta.pos{color:var(--gain)}
+.tdlist .tb{font-weight:600}
+.tdlist .tb.low{color:var(--amber)}
+.tdlist .tb.neg{color:var(--signal)}
+.tdlist li.none{display:block;color:var(--ink-faint);font-size:14px}
+.tdfoot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 16px;margin-top:10px;padding-top:12px;border-top:1px solid var(--hair);
+  font-size:13.5px;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.tdfoot:empty{display:none}
+@media(max-width:760px){
+  .tdlist li{grid-template-columns:minmax(0,1fr) auto 92px;grid-template-areas:"d d d" "n a b";gap:2px 10px;padding:6px 0}
+  .tdlist li:not(.first){grid-template-areas:"n a b"}
+  .tdlist li:not(.first) .td{display:none}
+  .tdlist .td{grid-area:d;padding-top:4px} .tdlist .tn{grid-area:n} .tdlist .ta{grid-area:a;font-size:14px} .tdlist .tb{grid-area:b}
+  .tdlist .tn small{display:none}
+}
 </style>
 </head>
 <body>
@@ -1642,6 +1673,15 @@ button,[role="button"],.btn,.chip,.mitem,.aitem{-webkit-user-select:none;user-se
         <span class="pk-go">See the day-by-day forecast <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
       <div id="uncatFlag" class="advonly"></div>
+
+      <div class="card todaycard" id="todayCard" hidden>
+        <header><h2 class="h3">Today</h2><span class="sub" id="tdDate"></span><a href="#/forecast">Full forecast</a></header>
+        <div class="body">
+          <div class="tdhero"><span class="spk">Balance today</span><b class="spbig" id="tdBal"></b><span class="spsub" id="tdSub"></span></div>
+          <ul class="tdlist" id="tdList" aria-label="The next 7 days"></ul>
+          <div class="tdfoot" id="tdFoot"></div>
+        </div>
+      </div>
 
       <div class="card spendcard" id="spendCard">
         <header><h2 class="h3">Spending money</h2><span class="sub" id="spRange"></span>

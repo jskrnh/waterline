@@ -944,6 +944,7 @@ function renderBudget(){
   rows("in"); rows("out");
   paintHeadTotals();
   budgetFigures();
+  safely(renderToday);
   safely(renderSpend);
 }
 /* ============================================================
@@ -967,6 +968,11 @@ function spendPeriod(at){
   const start=addDays(a,Math.floor(dayGap(a,at)/len)*len);
   return{start,end:addDays(start,len-1),len};
 }
+/* the forecast stretched, if needed, so it reaches past `end` even when the starting balance is old */
+function projectTo(end,opt){
+  const was=horizon;
+  try{ horizon=Math.max(horizon,dayGap(parseD(state.start),end)); return project(state,opt); }finally{ horizon=was; }
+}
 function allowance(){
   const t=today0(), b=doc.budget, per=spendPeriod(t);
   const inPer=x=>{ const d=parseD(x.date); return d>=per.start&&d<=per.end; };
@@ -974,8 +980,7 @@ function allowance(){
   const spent=spends.reduce((a,x)=>a+Math.abs(+x.amount||0),0);
   const from=parseD(state.start), t0=t<from?from:t, look=Math.max(horizon,90), end=addDays(t0,look);
   // this period's own spending is left out, so the amount stays put while you log against it
-  const was=horizon; let p;
-  try{ horizon=Math.max(horizon,dayGap(from,end)); p=project(state,{skip:[per.start,per.end]}); }finally{ horizon=was; }
+  const p=projectTo(end,{skip:[per.start,per.end]});
   let low={bal:balanceAt(p.series,t0.getTime()),date:t0}, pay=null;
   p.series.forEach(x=>{ if(x.date<=t0||x.date>end) return;
     if(x.bal<low.bal) low={bal:x.bal,date:x.date};
@@ -984,6 +989,43 @@ function allowance(){
   const spare=low.bal-(+b.buffer||0);
   const total=Math.max(0,Math.floor(spare/n));
   return{per,spends,spent,total,left:total-spent,daysLeft:dayGap(t,per.end)+1,low,spare,n,pay};
+}
+/* Today: the balance today and every payment in the next seven days, with the balance after each */
+function renderToday(){
+  const card=$("todayCard"); if(!card) return;
+  const t=today0(), from=parseD(state.start), end=addDays(t,6);
+  $("tdDate").textContent=t.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"});
+  const has=state.inflow.length+state.outflow.length+(state.oneoffs||[]).length+doc.spends.length>0;
+  card.hidden=!has;
+  if(!has) return;
+  const p=projectTo(end), buf=+doc.budget.buffer||0;
+  let bal=t<=from?p.series[0].bal:balanceAt(p.series,addDays(t,-1).getTime()+1);
+  if(t<from) bal=null;
+  const rowsOut=[]; let tin=0, tout=0, todayBal=bal;
+  p.series.forEach(x=>{ if(x.date<t||x.date>end||!x.items.length) return;
+    const items=[...x.items].sort((a,b)=>(b.amt>0)-(a.amt>0));
+    items.forEach(i=>{ bal=(bal??0)+i.amt; if(i.amt>0) tin+=i.amt; else tout-=i.amt;
+      rowsOut.push({d:x.date,i,bal}); });
+    if(+x.date===+t) todayBal=bal; });
+  if(t<from) todayBal=null;
+  const big=$("tdBal");
+  big.textContent=todayBal===null?"—":money2(todayBal); big.classList.toggle("neg",todayBal!==null&&todayBal<0);
+  const age=seedAge();
+  $("tdSub").textContent=todayBal===null?`Your plan starts on ${dLabel(from)}.`
+    :age>0?`Expected from your ${money2(+state.balance||0)} on ${dLabel(from)} and the plan since`
+    :rowsOut.some(r=>+r.d===+t)?"After today's payments":"Your starting balance today";
+  const day=d=>+d===+t?"Today":+d===+addDays(t,1)?"Tomorrow":d.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric"});
+  const kind=i=>i.freq==="spend"?"spending":i.freq==="plan"?"debt plan":i.freq==="loan"?"loan":i.freq==="card"?"card":i.oid?"one-off":i.amt>0?"income":"bill";
+  let last=null;
+  $("tdList").innerHTML=rowsOut.length?rowsOut.map(r=>{
+    const first=+r.d!==last; last=+r.d;
+    const cls=r.bal<0?"neg":r.bal<buf?"low":"";
+    return `<li class="${first?"first":""}"><span class="td">${first?esc(day(r.d)):""}</span>
+      <span class="tn">${esc(r.i.name)}<small>${kind(r.i)}</small></span>
+      <span class="ta ${r.i.amt>0?"pos":""}">${r.i.amt>0?"+":"−"}${money2(Math.abs(r.i.amt))}</span>
+      <b class="tb ${cls}">${money2(r.bal)}</b></li>`; }).join("")
+    :`<li class="none">Nothing comes in or goes out in the next 7 days.</li>`;
+  $("tdFoot").innerHTML=rowsOut.length?`<span>Next 7 days: ${tin?`<b class="pos">+${money(tin)}</b> in, `:""}<b>−${money(tout)}</b> out</span><span>Balance ${dLabel(end)} <b class="${bal<0?"neg":""}">${money2(bal)}</b></span>`:"";
 }
 let spendMore=false;
 function spendRow(x){
@@ -2689,7 +2731,7 @@ function sparkInto(svg,p){
     `<circle cx="${X(p.low.date.getTime())}" cy="${Y(p.low.bal)}" r="4" fill="var(--signal)" stroke="var(--panel)" stroke-width="1.5"/>`;
 }
 function paintPeek(){
-  if(route==="overview") safely(renderSpend);
+  if(route==="overview"){ safely(renderToday); safely(renderSpend); }
   const n=state.inflow.length+state.outflow.length+(state.oneoffs||[]).length;
   let p=null; try{ p=project(); }catch(e){}
   const has=n&&p&&p.series&&p.series.length>1;

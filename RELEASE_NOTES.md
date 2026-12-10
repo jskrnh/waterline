@@ -9,6 +9,20 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.6.0 — 10 December 2026
+
+**Open Waterline and see today first: your balance today and everything due this week.**
+
+- **Today card** at the top of Overview, the page Waterline opens to. It shows your balance today in
+  large type, worked out from your starting balance and everything in your plan since (including any
+  spending you've logged).
+- **The next 7 days, line by line.** Every bill, paycheque, one-off, loan payment and logged spend from
+  today through the next week, grouped by day, with the amount and **the balance after it on the right**.
+  Balances turn amber below your buffer and red below zero.
+- A footer totals what comes in and goes out this week and shows where the balance ends up.
+  "Full forecast" jumps to the day-by-day view.
+- Offline cache refreshed (v29) so installed apps pick up the update.
+
 ## 3.5.0 — 10 December 2026
 
 **A weekly or bi-weekly spending amount, worked out from your forecast, with a place to log what you spend.**
