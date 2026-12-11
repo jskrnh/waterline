@@ -9,6 +9,17 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.12.0 — 10 December 2026
+
+**A shorter Debt page: loans and cards fold up, and the payoff summary comes first.**
+
+- **Loans and cards fold to one line each:** the name, what's owed, when it's paid off, and the payment.
+  Tap a line to open it and edit its details; the arrow at the top right folds it back. A new loan or card
+  opens ready to fill in, and one that still needs details stays open.
+- **Payoff summary at the top.** "Clear it by" (the payment it takes, total interest, debt-free date) and
+  the debt plan card now sit right under the totals, above the lists of debts.
+- Offline cache refreshed (v40).
+
 ## 3.11.2 — 10 December 2026
 
 **Fixed: loan payments with the debt plan on.**

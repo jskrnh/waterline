@@ -1939,6 +1939,7 @@ function renderInvest(){
 }
 
 /* ---- Loans and cards: the inputs are drawn once; typing repaints only the figures ---- */
+const loanEdit=new Set();                          // ids of loans and cards opened for editing
 const loanOpen=new Map();                          // id -> "all" | "year" while its schedule is showing
 const loanOf=row=>row&&(doc.loans||[]).find(L=>L.id===row.dataset.loan);
 const mYear=d=>d.toLocaleDateString("en-CA",{month:"short",year:"numeric"});
@@ -1949,12 +1950,15 @@ function loanHTML(L){
   const ids=[MAIN,...accts().filter(a=>a.type!=="card").map(a=>a.id)], from=loanAcct(L,state);
   const payFrom=ids.length>1?fld("Pay from",`<select data-lf="acct">${ids.map(v=>`<option value="${v}"${v===from?" selected":""}>${esc(acctName(v))}</option>`).join("")}</select>`):"";
   return `<div class="lnrow" data-loan="${L.id}">
+    <button type="button" class="lnmini" data-ltog aria-expanded="false" data-lmini></button>
+    <div class="lnfull">
     <div class="lnhead">
       <span class="lnkind">${card?"Card":"Loan"}</span>
       <input maxlength="80" class="lnname" data-lf="name" value="${esc(L.name)}" placeholder="${card?"Visa, Mastercard…":"Car loan, student loan…"}" aria-label="Name">
       <label class="lnfc" title="Put these payments in the forecast"><span>In forecast</span>
         <span class="switch"><input type="checkbox" data-lf="fc" ${L.fc?"checked":""} aria-label="Put these payments in the forecast"><span></span></span></label>
       <button class="kill" data-lkill title="Remove" aria-label="Remove"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+      <button type="button" class="lnfold" data-ltog aria-expanded="true" title="Fold up" aria-label="Fold up"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 7.5 6 4.5 9 7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <div class="lngrid">
       ${card?num("amount","Balance owed","0.00"):num("amount","Amount borrowed","0.00")}
@@ -1969,6 +1973,7 @@ function loanHTML(L){
     <div class="lnsum" data-lsum></div>
     <div class="lnbar" data-lbar></div>
     <div class="lnsched" data-lsched hidden></div>
+    </div>
   </div>`;
 }
 function loanSummary(L,a){
@@ -2014,6 +2019,15 @@ function loanTable(a,view){
 function paintLoan(L){
   const row=$("loanList").querySelector(`[data-loan="${L.id}"]`); if(!row) return;
   const a=amortize(L), ok=a.rows.length&&!a.err, view=loanOpen.get(L.id);
+  const open=loanEdit.has(L.id)||!ok;
+  row.classList.toggle("open",open);
+  const card=L.kind==="card", fq=card?"a month":({monthly:"a month",biweekly:"every 2 weeks",weekly:"a week"})[a.freq]||"a month";
+  const owed=loanLeft(L,today0()), end=a.end&&a.end.toLocaleDateString("en-CA",{month:"short",year:"numeric"});
+  row.querySelector("[data-lmini]").innerHTML=`<span class="lnkind">${card?"Card":"Loan"}</span>
+    <span class="lmn">${esc(loanLabel(L))}<small>${ok?`${money(Math.round(owed))} owed · paid off ${end}`:"Needs details"}${L.fc?"":" · not in forecast"}</small></span>
+    <span class="lmp">${ok?`${money2(a.pay)}<small>${fq}</small>`:""}</span>
+    <svg class="lmc" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  row.querySelector("[data-lmini]").setAttribute("aria-label",`${loanLabel(L)}, show details`);
   row.querySelector("[data-lsum]").innerHTML=loanSummary(L,a);
   row.querySelector("[data-lbar]").innerHTML=ok?`<button class="linkbtn" data-lshow aria-expanded="${!!view}">${view?"Hide the schedule":"Show the schedule"}</button>
     ${view?`<span class="chiprow" style="margin-left:auto"><button class="chip${view==="all"?" on":""}" data-lview="all">Every payment</button><button class="chip${view==="year"?" on":""}" data-lview="year">By year</button><button class="chip" data-lcsv>Download CSV</button></span>`:""}`:"";
@@ -2056,11 +2070,17 @@ $("loanCard").addEventListener("click",e=>{
     const card=add.dataset.ladd==="card";
     const L={id:id(),kind:card?"card":"loan",name:"",amount:"",apr:"",term:card?"":5,unit:"y",payment:"",
       first:nextFirst(),freq:"monthly",acct:"",fc:true};
-    doc.loans.push(L); renderLoans(); loanChanged(null);
+    doc.loans.push(L); loanEdit.add(L.id); renderLoans(); loanChanged(null);
     const inp=$("loanList").querySelector(`[data-loan="${L.id}"] .lnname`); if(inp) inp.focus();
     return;
   }
   const row=e.target.closest(".lnrow"), L=loanOf(row); if(!L) return;
+  if(e.target.closest("[data-ltog]")){
+    if(loanEdit.has(L.id)) loanEdit.delete(L.id); else loanEdit.add(L.id);
+    paintLoan(L);
+    const f=row.querySelector(loanEdit.has(L.id)?".lnfold":".lnmini"); if(f) f.focus({preventScroll:true});
+    return;
+  }
   if(e.target.closest("[data-lkill]")){
     const i=doc.loans.indexOf(L); doc.loans.splice(i,1); loanOpen.delete(L.id);
     renderLoans(); loanChanged(null);

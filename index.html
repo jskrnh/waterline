@@ -1732,6 +1732,28 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
   .tdx{margin:0 0 10px 0;padding:4px 0 4px 10px}
   .tdx li{grid-template-columns:minmax(0,1fr) auto 76px;gap:8px;font-size:13px}
 }
+
+/* ---- loans and cards fold to one line (3.12.0) ---- */
+.lnrow{padding:0;border-bottom:1px solid var(--hair)}
+.lnrow .lnfull{padding:16px 24px 14px}
+.lnrow:not(.open) .lnfull{display:none}
+.lnrow.open .lnmini{display:none}
+.lnmini{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto 16px;align-items:center;gap:12px;
+  padding:14px 24px;cursor:pointer;transition:background-color .15s var(--ease-out)}
+@media (hover:hover) and (pointer:fine){.lnmini:hover{background:var(--paper)}}
+.lnmini:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.lnmini .lmn{font-size:15px;font-weight:600;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lnmini .lmn small{display:block;font-size:13px;font-weight:400;color:var(--ink-faint);margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+.lnmini .lmp{text-align:right;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.lnmini .lmp small{display:block;font-size:12px;font-weight:400;color:var(--ink-faint)}
+.lnmini .lmc{color:var(--ink-faint)}
+.lnfold{flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink-soft);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+@media (hover:hover) and (pointer:fine){.lnfold:hover{background:var(--paper)}}
+@media(max-width:560px){
+  .lnmini{padding:12px 16px;gap:10px}
+  .lnrow .lnfull{padding:14px 16px 12px}
+  .lnmini .lmn small{white-space:normal}
+}
 </style>
 </head>
 <body>
@@ -2309,19 +2331,6 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
       <div class="grid g3" id="debtStats"></div>
 
       <div class="card">
-        <header><h2 class="h3">What you owe</h2><span class="sub">highest rate first — that is the one to attack</span><span class="fig" id="debtTot"></span></header>
-        <div class="rowhead drow"><span>Debt</span><span>Balance</span><span>Rate %</span><span>Minimum</span><span>Costs you</span><span></span></div>
-        <div id="debtList"></div>
-        <button class="addrow" data-add="debt">Add a debt</button>
-      </div>
-
-      <div class="card" id="loanCard">
-        <header><h2 class="h3">Loans and cards</h2><span class="sub">enter the terms and get the full payment schedule</span><span class="fig" id="loanTot"></span></header>
-        <div id="loanList"></div>
-        <div class="lnadd"><button class="addrow" data-ladd="loan">Add a loan</button><button class="addrow" data-ladd="card">Add a credit card</button></div>
-      </div>
-
-      <div class="card">
         <header><h2 class="h3">Clear it by</h2><span class="sub">pick a finish line and see the payment it takes</span></header>
         <div class="planner">
           <div class="left">
@@ -2349,6 +2358,19 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
         <header><h2 class="h3">Put this plan into your forecast</h2><span class="sub">see what paying it off does to your day-to-day balance</span>
           <label class="switch" title="Include the debt plan in the forecast"><input type="checkbox" id="planOn" aria-label="Include the debt plan in the forecast"><span></span></label></header>
         <div class="body" id="planBody"></div>
+      </div>
+
+      <div class="card">
+        <header><h2 class="h3">What you owe</h2><span class="sub">highest rate first — that is the one to attack</span><span class="fig" id="debtTot"></span></header>
+        <div class="rowhead drow"><span>Debt</span><span>Balance</span><span>Rate %</span><span>Minimum</span><span>Costs you</span><span></span></div>
+        <div id="debtList"></div>
+        <button class="addrow" data-add="debt">Add a debt</button>
+      </div>
+
+      <div class="card" id="loanCard">
+        <header><h2 class="h3">Loans and cards</h2><span class="sub">enter the terms and get the full payment schedule</span><span class="fig" id="loanTot"></span></header>
+        <div id="loanList"></div>
+        <div class="lnadd"><button class="addrow" data-ladd="loan">Add a loan</button><button class="addrow" data-ladd="card">Add a credit card</button></div>
       </div>
 
       <div class="card">
