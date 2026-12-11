@@ -534,7 +534,7 @@ function drawChart(target,p,gp,opt){
     selSvg=`<line x1="${sx}" y1="${PT-6}" x2="${sx}" y2="${H-PB}" stroke="${inkc}" stroke-width="1.2"/>
       <circle cx="${sx}" cy="${sy}" r="7" fill="${panel}" stroke="${inkc}" stroke-width="2.4"/>`;
   }
-  svg.innerHTML=`<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+  svg.innerHTML=`<g font-family="Inter,system-ui,sans-serif">
     <clipPath id="bz-${target}"><rect x="0" y="${zeroY}" width="${W}" height="${Math.max(0,H-zeroY)}"/></clipPath>
     <clipPath id="pa-${target}"><rect x="${PL}" y="0" width="${W-PL-PR}" height="${H}"/></clipPath>
     ${grid}
@@ -1444,7 +1444,7 @@ function renderCalendar(p){
     const dots=e.items.length
       ? `<span class="has">${e.items.slice(0,6).map(i=>`<i class="${i.oid?"one":""}"></i>`).join("")}</span>`:"";
     const delta=e.delta!==0
-      ? `<span class="delta" style="color:${k===lowKey?"#fff":(e.delta>0?"var(--gain)":"var(--ink)")}">${e.delta>0?"+":""}${money(Math.round(e.delta))}</span>`:"";
+      ? `<span class="delta"${k===lowKey?"":` style="color:${e.delta>0?"var(--gain)":"var(--ink)"}"`}>${e.delta>0?"+":""}${money(Math.round(e.delta))}</span>`:"";
     html+=`<button class="cell ${cls}" data-day="${k}" title="${esc(e.items.map(i=>i.name).join(", "))}">
       <span class="d">${day}</span>${dots}${delta}${e.delta!==0?`<span class="dk">${kShort(e.delta)}</span>`:""}<span class="runbal">${money(Math.round(e.bal))}</span></button>`;
   }
@@ -1939,8 +1939,8 @@ $("loanCard").addEventListener("click",e=>{
 /* ============================================================
    10b. REPORT — two A4 pages, printed to PDF by the browser
    ============================================================ */
-const RC={need:"#0a7184",want:"#8a5a2b",debt:"#9a3a52",save:"#1a7a4f","":"#86868b",
-  "ink-faint":"#6b6b70",gain:"#1a7a4f",signal:"#bf2231"};
+const RC={need:"#0a7184",want:"#5e9ea9",debt:"#b5553a",save:"#0b3a44","":"#8a909c",
+  "ink-faint":"#6b717d",gain:"#0a7184",signal:"#b5553a"};
 function reportObservations(ctx){
   const {b,p,f,sp,run,need}=ctx, out=[], pc=v=>b.income>0?v/b.income*100:0;
   if(p.low.bal<0) out.push(`<b>The balance first goes below zero on ${dLong(p.firstUnder||p.low.date)}</b> and bottoms at ${money2(p.low.bal)} on ${dLabel(p.low.date)}. Having ${money2(-p.low.bal)} more by ${dLabel(p.firstUnder||p.low.date)} keeps every payment clearing.`);
@@ -2067,7 +2067,7 @@ function renderReport(){
       <table><thead><tr><th>Date</th><th>What moves</th><th class="r">Change</th><th class="r">Balance</th></tr></thead><tbody>
       ${moves.length?moves.map(d=>{const low=+d.date===+p.low.date;
         const what=d.items.map(i=>i.name).join(", ");
-        return `<tr style="${low?"font-weight:600;color:#bf2231":d.bal<0?"color:#bf2231":""}"><td>${dLabel(d.date)}</td>
+        return `<tr style="${low?"font-weight:600;color:#b5553a":d.bal<0?"color:#b5553a":""}"><td>${dLabel(d.date)}</td>
           <td style="max-width:84mm;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(what)}</td>
           <td class="r">${d.delta>=0?"+":""}${money2(d.delta)}</td><td class="r">${money2(d.bal)}</td></tr>`;}).join("")
         :`<tr><td colspan="4">Nothing lands in this window.</td></tr>`}
@@ -2704,7 +2704,7 @@ function drawDemo(animate){
   const svg=$("demoSvg"); if(!svg) return;
   const acc=cssVar("--accent"), sig=cssVar("--signal"), faint=cssVar("--ink-faint"), inkc=cssVar("--ink");
   const pts="M70 110 H200 V150 H300 V232 H430 V262 H520 V140 H640 V168 H740 V96 H860";
-  svg.innerHTML=`<g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+  svg.innerHTML=`<g font-family="Inter,system-ui,sans-serif">
     <clipPath id="dbz"><rect x="0" y="180" width="900" height="140"/></clipPath>
     <path d="${pts} V180 H70 Z" fill="${acc}" opacity=".15" clip-path="url(#dbz)"/>
     <line x1="70" y1="180" x2="860" y2="180" stroke="${inkc}" stroke-width="1.3"/>

@@ -9,6 +9,30 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.9.0 — 10 December 2026
+
+**A new look: calmer, softer and easier to read at a glance.** Nothing about how Waterline works has
+changed; your plan, numbers and settings are exactly where you left them.
+
+- **New type.** Page and card titles use Newsreader, a calm serif; everything else, including every
+  number, uses Inter with even-width digits so amounts line up.
+- **Your lowest point stands out.** On the Overview, the forecast card is now a deep teal panel with
+  the lowest point in large type and a white line chart, so it's the first thing you see.
+- **Softer cards.** Cards have no outlines and sit on a light blue-grey background with a very soft
+  shadow. In dark mode they're flat, with a faint edge instead.
+- **One colour family.** Teal throughout, with a muted terracotta only for warnings and going under.
+  Income and positive amounts use teal instead of a separate green.
+- **Bigger, lighter key numbers** for Balance today and Spending money.
+- **Buttons** have softer corners and a gentle press. Selected options are a soft teal instead of black.
+- **Calm motion.** Sections fade in and rise slightly, one after another, when a page opens. Turned off
+  if your device is set to reduce motion.
+- **Phones:** on cards like Today and Spending money, the title and its button share a line, with
+  the date underneath.
+- **Readability:** every page passes contrast checks in light and dark mode. Fixed the lowest day
+  on the Forecast calendar being hard to read in dark mode.
+- Fonts are stored on wtrline.com and work offline; Waterline still makes no outside requests.
+- Offline cache refreshed (v35).
+
 ## 3.8.2 — 10 December 2026
 
 **A cleaner Today card: just your balance, with the week folded away until you want it.**
