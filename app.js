@@ -34,7 +34,7 @@ const local=(()=>{
 const FREQS=[["weekly","Weekly"],["biweekly","Bi-Weekly"],["monthly","Monthly"],["quarterly","Every 3 months"],["yearly","Yearly"]];
 const BLEN={weekly:7,biweekly:14};       // spending-money period lengths, in days
 const CATS=[["","No category"],["need","Need"],["want","Want"],["debt","Debt payment"]];
-const CATLABEL={need:"Need",want:"Want",debt:"Debt payment","":"Uncategorised"};
+const CATLABEL={need:"Need",want:"Want",debt:"Debt payment",save:"Saving","":"Uncategorised"};
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
 const parseD=s=>{const[a,b,c]=String(s).split("-").map(Number);return new Date(a,(b||1)-1,c||1)};
 const money=n=>{const r=Math.round(Number.isFinite(+n)?+n:0);return (r<0?"-":"")+"$"+Math.abs(r).toLocaleString("en-CA",{minimumFractionDigits:0,maximumFractionDigits:0});};
@@ -263,6 +263,28 @@ function debtPlan(force){
   return planCache.val;
 }
 const pausedByPlan=(it,plan)=>!!plan&&plan.replace&&it.cat==="debt";
+/* the plan's i-th monthly date (0 = the first payment), month-end safe; i past the schedule = after it ends */
+function planMonth(plan,i){ const a=plan.start, y=a.getFullYear(), m=a.getMonth()+i, dim=new Date(y,m+1,0).getDate();
+  return new Date(y,m,Math.min(a.getDate(),dim)); }
+/* After the debt is gone: the plan's monthly payment carried on into investing (Debt page, Invest view). */
+const INV_TYPES=["savings","tfsa","rrsp","fhsa","resp","invest","crypto"];
+const invList=()=>((doc&&doc.wealth&&doc.wealth.assets)||[]).filter(a=>INV_TYPES.includes(a.type));
+function investSettings(){
+  const w=doc.wealth; if(!w.invest||typeof w.invest!=="object") w.invest={};
+  const v=w.invest; if(typeof v.after!=="boolean") v.after=true;
+  if(typeof v.target!=="string") v.target=""; if(typeof v.years!=="number") v.years=10;
+  return v;
+}
+function investTarget(){
+  const v=investSettings(), L=invList();
+  return L.find(a=>a.id===v.target)||L.find(a=>a.type==="tfsa")||L.find(a=>a.type!=="savings")||L[0]||null;
+}
+const invName=a=>a?((a.name||"").trim()||aType(a.type)[1]):"Investments";
+function afterDebt(plan){
+  plan=plan||debtPlan(); if(!plan||!doc.wealth||!investSettings().after) return null;
+  const tg=investTarget();
+  return{pay:plan.pay,from:planMonth(plan,plan.schedule.length),target:tg,label:`To ${invName(tg)}`};
+}
 
 /* ============================================================
    5c. LOANS AND CARDS — amortization schedules
@@ -364,6 +386,11 @@ function project(sc,opt){
     const d=plan.dates[i]; if(d<from||d>to) return;
     pays.forEach(x=>push(d,x.name,-x.amt,null,"debt","plan"));
   });
+  /* once the plan has cleared every debt, the same payment keeps going out, into investing */
+  const aft=plan?afterDebt(plan):null;
+  if(aft) for(let i=plan.schedule.length;i<plan.schedule.length+1200;i++){
+    const d=planMonth(plan,i); if(d>to) break; if(d>=from) push(d,aft.label,-aft.pay,null,"save","invest");
+  }
   if(!planRuns) (doc.loans||[]).forEach(L=>{ if(!L.fc||loanAcct(L,sc)!==A) return;
     amortize(L).rows.forEach(rw=>{ if(rw.date>=from&&rw.date<=to) push(rw.date,loanLabel(L),-rw.pay,null,"debt",L.kind==="card"?"card":"loan"); });
   });
@@ -527,6 +554,15 @@ function drawChart(target,p,gp,opt){
       <text x="${lxT}" y="${best.y0+FB}" text-anchor="${flipL?"end":"start"}" font-size="${FB}" font-weight="600" fill="${sig}">${amtTxt}</text>
       <text x="${lxT}" y="${best.y0+FB+FS+4}" text-anchor="${flipL?"end":"start"}" font-size="${FS}" fill="${sig}">${dateTxt}</text></g>`;
   }
+  /* today: a quiet vertical line with a label, and a dot where today's balance sits */
+  let todaySvg="";
+  const tt=today0().getTime();
+  if(tt>=t0&&tt<=t1){
+    const tx=X(tt), ty=Y(balanceAt(p.series,tt)), edge=tx-PL<FS*2.4, redge=W-PR-tx<FS*2.4;
+    todaySvg=`<g class="todayln"><line x1="${tx}" y1="${PT-4}" x2="${tx}" y2="${H-PB}" stroke="${inkc}" stroke-width="1.2" opacity=".55"/>
+      <text x="${edge?tx+4:redge?tx-4:tx}" y="${PT-8}" text-anchor="${edge?"start":redge?"end":"middle"}" font-size="${FS}" font-weight="500" fill="${inkc}">Today</text>
+      <circle cx="${tx}" cy="${ty}" r="4.5" fill="${panel}" stroke="${acc}" stroke-width="2.2"/></g>`;
+  }
   /* the selected day (zoom window only) */
   let selSvg="";
   if(opt&&opt.sel!=null&&opt.sel>=t0&&opt.sel<=t1){
@@ -544,6 +580,7 @@ function drawChart(target,p,gp,opt){
     <g clip-path="url(#pa-${target})">${ghost}
     <path d="${dPath}" fill="none" stroke="${acc}" stroke-width="${opt?2.2:2.4}" stroke-linejoin="round"/></g>
     ${yl}
+    ${todaySvg}
     ${lowSvg}
     ${selSvg}
   </g>`;
@@ -668,7 +705,7 @@ function cwDetail(){
       </div>
       ${items.length?`<ul class="dlist">${items.map(i=>{
         const c=i.amt>0?"gain":(i.cat||"ink-faint");
-        const what=i.freq==="spend"?"logged spending":i.freq==="plan"?"debt plan payment":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
+        const what=i.freq==="spend"?"logged spending":i.freq==="plan"?"debt plan payment":i.freq==="invest"?"investing, after your debt plan":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
           :`${freqL(i.freq).toLowerCase()} ${i.amt>0?"income":"bill"}${i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:""}`;
         return `<li style="grid-template-columns:9px minmax(0,1fr) auto"><i style="background:var(--${c})"></i>
           <span class="nm" title="${esc(i.name)}">${esc(i.name)}<small>${esc(what)}</small></span>
@@ -1471,7 +1508,7 @@ function renderDayPanel(dm){
       <button class="x" id="dayClose" aria-label="Close day">&times;</button></div>
     <ul class="dlist">${items.length?items.map((i,ix)=>{
       const c=i.amt>0?"gain":(i.cat||"ink-faint");
-      const what=i.freq==="spend"?"logged spending":i.freq==="plan"?"debt plan payment":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
+      const what=i.freq==="spend"?"logged spending":i.freq==="plan"?"debt plan payment":i.freq==="invest"?"investing, after your debt plan":i.freq==="loan"?"loan payment":i.freq==="card"?"card payment":i.oid?(i.amt>0?"one-off income":"one-off")+(i.cat?` · ${CATLABEL[i.cat].toLowerCase()}`:"")
         :`${freqL(i.freq).toLowerCase()} ${i.amt>0?"income":"bill"}${i.cat&&i.amt<0?` · ${CATLABEL[i.cat].toLowerCase()}`:""}`;
       const acts=i.oid?`<span class="acts"><button data-editoff="${i.oid}">Edit</button><button class="rm" data-killoff="${i.oid}">Remove</button></span>`
         :i.sid?`<span class="acts"><button class="rm" data-fckill="${i.sid}">Remove</button></span>`
@@ -1501,7 +1538,7 @@ function paintPlanBar(){
   const end=pv.end.toLocaleDateString("en-CA",{month:"short",year:"numeric"});
   bar.className="planbar"+(plan?" on":"");
   bar.innerHTML=plan
-    ? `<span class="pdot"></span><span><b>Your debt plan is in this forecast</b> — ${money2(plan.pay)} a month to debts from ${dLabel(plan.start)}, debt-free by ${end}.${plan.replace?" Your Debt payment bills are paused while it runs.":""}${(doc.loans||[]).some(L=>L.fc)?" It pays your loans and cards instead of their own schedules.":""} The dashed line is the forecast without it.</span>
+    ? `<span class="pdot"></span><span><b>Your debt plan is in this forecast</b> — ${money2(plan.pay)} a month to debts from ${dLabel(plan.start)}, debt-free by ${end}.${afterDebt(plan)?` Then the same amount goes to ${esc(invName(afterDebt(plan).target))} every month.`:""}${plan.replace?" Your Debt payment bills are paused while it runs.":""}${(doc.loans||[]).some(L=>L.fc)?" It pays your loans and cards instead of their own schedules.":""} The dashed line is the forecast without it.</span>
        <span class="pacts"><a class="chip" href="#/debt">Adjust</a><button class="chip" id="planOffBar">Turn off</button></span>`
     : `<span class="pdot"></span><span><b>See your debt plan here.</b> Paying ${money2(pv.pay)} a month clears everything by ${end}.</span>
        <span class="pacts"><button class="chip on" id="planOnBar">Add it to the forecast</button></span>`;
@@ -1785,7 +1822,78 @@ function renderDebtExBanner(){
   if(on) box.innerHTML=`<div class="exnote"><span><b>These are example debts.</b> They show how this page works. They're not part of your plan and don't change your forecast.</span>
     <span class="exbtns"><button class="btn fill" data-add="debt">Add my first debt</button><button class="btn ghost" id="exHide">Hide examples</button></span></div>`;
 }
-function renderDebt(){ renderDebtExBanner(); withExamples(()=>{ renderDebtRows(); safely(renderLoans); renderDebtFigures(); safely(renderPlanCard); }); }
+function renderDebt(){ paintDebtMode(); if(debtMode==="invest"){ safely(renderInvest); return; }
+  renderDebtExBanner(); withExamples(()=>{ renderDebtRows(); safely(renderLoans); renderDebtFigures(); safely(renderPlanCard); }); }
+
+/* ============================================================
+   10d. DEBT / INVEST switch on the Debt page
+   Invest shows the investments from the Wealth list and what the debt plan's payment
+   becomes once every debt is cleared: the same amount, invested every month.
+   ============================================================ */
+let debtMode=(()=>{ try{ return localStorage.getItem("waterline:debtMode")==="invest"?"invest":"debt"; }catch(e){ return "debt"; } })();
+function paintDebtMode(){
+  const inv=debtMode==="invest";
+  $("debtMode").hidden=inv; $("investMode").hidden=!inv;
+  $("dmTitle").textContent=inv?"Invest":"Debt";
+  $("dmLede").textContent=inv?"What you have invested, where the money goes once your debt is gone, and what it could grow to."
+    :"Every balance in one place, ordered by what it costs you to keep — and what it takes to be rid of it.";
+  document.querySelectorAll("#dmSwitch [data-dm]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.dm===debtMode)));
+}
+function setDebtMode(m){ debtMode=m==="invest"?"invest":"debt"; try{ localStorage.setItem("waterline:debtMode",debtMode); }catch(e){} safely(renderDebt); }
+const monYr=d=>d.toLocaleDateString("en-CA",{month:"long",year:"numeric"});
+/* month by month: each investment grows at its own rate; contributions land in the target */
+function investRun(months){
+  const L=invList(), v=investSettings(), aft=afterDebt(), tg=investTarget(), t=today0();
+  const aftM=aft?(aft.from.getFullYear()-t.getFullYear())*12+aft.from.getMonth()-t.getMonth():Infinity;
+  const A=L.map(a=>({id:a.id,v:num(a.value),g:Math.pow(1+num(a.growth)/100,1/12)}));
+  const tot=[A.reduce((s,x)=>s+x.v,0)]; let put=0;
+  for(let m=1;m<=months;m++){
+    A.forEach(x=>{ x.v*=x.g; });
+    if(m>=aftM&&aft){ const x=A.find(y=>tg&&y.id===tg.id); if(x) x.v+=aft.pay; put+=aft.pay; }
+    tot.push(A.reduce((s,x)=>s+x.v,0));
+  }
+  return{tot,put,aftM,aft,start:tot[0],years:v.years};
+}
+function renderInvest(){
+  const v=investSettings(), L=invList(), tg=investTarget(), plan=debtPlan(), pv=plan||debtPlan(true), aft=afterDebt(plan);
+  const yrs=v.years, n=yrs*12, run=investRun(n);
+  const stat=(k,b,sub)=>`<div class="stat"><div class="h4">${k}</div><b class="num">${b}</b><div class="tiny">${sub}</div></div>`;
+  $("invStats").innerHTML=
+    stat("Invested today",money(Math.round(run.start)),L.length?plural(L.length,"account"):"Nothing listed yet")+
+    stat("After your debt",aft?`${money(aft.pay)}<small style="font-size:.5em;color:var(--ink-faint)">/mo</small>`:"—",
+      aft?`from ${monYr(aft.from)}`:plan?"Switched off below":"Debt plan not in the forecast")+
+    stat(`In ${plural(yrs,"year")}`,money(Math.round(run.tot[n])),run.put?`${money(Math.round(run.put))} of it put in from your debt payment`:"growth only, nothing added");
+  /* after the debt */
+  $("invAfter").checked=!!v.after; $("invAfter").disabled=!pv;
+  let ab="";
+  if(!pv) ab=`<p class="spnote">Add your debts on the Debt view and pick a finish line. When the plan clears them, its monthly payment can carry on into investing.</p>`;
+  else if(!plan) ab=`<p class="spnote">Your debt plan pays <b>${money(pv.pay)}</b> a month and finishes in <b>${monYr(pv.end)}</b>. Add it to the forecast and that ${money(pv.pay)} keeps going, into investing, from the month after.</p>
+      <div class="planfoot"><button class="btn fill sm" id="invPlanOn">Add the debt plan to the forecast</button></div>`;
+  else if(!v.after) ab=`<p class="spnote">Off. When your plan finishes in <b>${monYr(plan.end)}</b>, the <b>${money(plan.pay)}</b> a month stays in your account.</p>`;
+  else ab=`<p class="spnote">Your last debt payment is in <b>${monYr(plan.end)}</b>. From <b>${monYr(aft.from)}</b>, the same <b>${money(aft.pay)}</b> a month goes to <b>${esc(invName(tg))}</b> instead. It's in your forecast as "${esc(aft.label)}".</p>
+      ${L.length?"":`<p class="note warn">Add an investment on the <a href="#/wealth">Wealth page</a> so the money has somewhere to go. Until then it's counted as "Investments".</p>`}`;
+  $("invAfterBody").innerHTML=ab;
+  /* the list, linked to the Wealth page */
+  $("invTot").textContent=L.length?money(Math.round(run.start)):"";
+  $("invList").innerHTML=L.length?`<div class="invrows" role="radiogroup" aria-label="Where the money goes">${L.map(a=>{
+      const on=tg&&a.id===tg.id;
+      return `<label class="invrow${on?" on":""}"><input type="radio" name="invt" value="${a.id}"${on?" checked":""} data-invt="${a.id}">
+        <span class="nm">${esc(invName(a))}<small>${aType(a.type)[1]} · grows ${num(a.growth)}%/yr</small></span>
+        <span class="vl num">${money(Math.round(num(a.value)))}</span>
+        <span class="tg">${on?"Gets the money":"Send it here"}</span></label>`; }).join("")}</div>`
+    :`<p class="empty">No investments yet. Add a TFSA, RRSP, savings or investment account on the Wealth page and it shows up here.</p>`;
+  /* projection */
+  $("invYears").value=yrs; $("invYearsLab").textContent=plural(yrs,"year");
+  $("invProjSub").textContent=aft?"with your debt payment invested once the debt is gone":"each account at its own growth rate";
+  const labels=[], pts=[], y0=new Date().getFullYear(), m0=new Date().getMonth(), step=yrs<=3?1:12;
+  for(let i=0;i<=n;i+=step){ labels.push(step===1?new Date(y0,m0+i,1).toLocaleDateString("en-CA",{month:"short",year:"2-digit"}):String(y0+i/12)); pts.push(run.tot[i]); }
+  if(L.length||aft) wChart($("invChart"),labels,[{pts,color:"--accent",fill:true}],{label:"Projected investments",h:220});
+  else $("invChart").innerHTML="";
+  const kv=(a,b)=>`<div class="kv"><span>${a}</span><b class="num">${b}</b></div>`;
+  $("invKv").innerHTML=kv(`Investments in ${plural(yrs,"year")}`,money(Math.round(run.tot[n])))+
+    kv("Put in from your debt payment",money(Math.round(run.put)))+
+    kv("Growth",money(Math.round(run.tot[n]-run.start-run.put)));
+}
 
 /* ---- Loans and cards: the inputs are drawn once; typing repaints only the figures ---- */
 const loanOpen=new Map();                          // id -> "all" | "year" while its schedule is showing
@@ -2163,6 +2271,17 @@ $("pdfBtn").addEventListener("click",()=>{
   setTimeout(()=>window.print(),30);
 });
 $("reportRefresh").addEventListener("click",()=>{ safely(renderReport); flag("Report rebuilt",1400); });
+/* Debt / Invest switch and the Invest view */
+$("dmSwitch").addEventListener("click",e=>{ const b=e.target.closest("[data-dm]"); if(b) setDebtMode(b.dataset.dm); });
+$("investMode").addEventListener("click",e=>{ if(e.target.id==="invPlanOn") setPlan(true); });
+$("investMode").addEventListener("change",e=>{
+  const v=investSettings();
+  if(e.target.id==="invAfter"){ v.after=e.target.checked; render();
+    flag(v.after?"Your debt payment will be invested once the debt is gone":"Investing after debt switched off",2200); return; }
+  if(e.target.dataset.invt){ v.target=e.target.dataset.invt; render(); flag(`Sending it to ${invName(investTarget())}`,1800); return; }
+  if(e.target.id==="invYears") save();
+});
+$("invYears").addEventListener("input",e=>{ investSettings().years=Math.max(1,Math.min(40,+e.target.value||10)); safely(renderInvest); });
 
 /* ============================================================
    10c. BANK CSV IMPORT
@@ -2419,6 +2538,7 @@ function wealthDefaults(w){
   if(typeof w.proj.years!=="number") w.proj.years=10;
   if(w.proj.monthly===undefined) w.proj.monthly="";
   if(w.proj.ret===undefined) w.proj.ret=5;
+  if(!w.invest||typeof w.invest!=="object") w.invest={after:true,target:"",years:10};
   return w;
 }
 function sampleWealth(){
@@ -2597,13 +2717,15 @@ function wProject(months){
   const D=[...debtFacts().list.map(d=>({b:num(d.balance),r:num(d.apr)/1200,p:num(d.minimum)})),
     ...w.liabs.map(l=>({b:num(l.balance),r:num(l.apr)/1200,p:num(l.payment)}))];
   let pool=0; const net=[], inv=[]; let freeAt=null;
+  const aft=afterDebt(), t=today0();
+  const aftM=aft?(aft.from.getFullYear()-t.getFullYear())*12+aft.from.getMonth()-t.getMonth():Infinity;   // months from now
   const snap=()=>{ const a=A.reduce((s,x)=>s+x.v,0), d=D.reduce((s,x)=>s+Math.max(0,x.b),0);
     net.push(a+pool-d); inv.push(A.reduce((s,x)=>s+(x.inv?x.v:0),0)+pool); return d; };
   snap();
   for(let m=1;m<=months;m++){
     A.forEach(x=>{ x.v*=x.g; });
     D.forEach(x=>{ if(x.b<=0) return; x.b*=1+x.r; x.b-=Math.min(x.p,x.b); });
-    pool=pool*(1+r)+monthly;
+    pool=pool*(1+r)+monthly+(m>=aftM?aft.pay:0);
     const d=snap(); if(d<=0.5&&freeAt===null&&D.length) freeAt=m;
   }
   return{net,inv,monthly,freeAt};
@@ -3104,7 +3226,7 @@ function fingerprint(d){
     sp:d.split,pm:d.payoffMonths,
     bg:d.budget&&(d.budget.period!=="weekly"||d.budget.buffer!==100||d.budget.anchor)?[d.budget.period,d.budget.buffer,d.budget.anchor]:undefined,
     sd:(d.spends||[]).length?d.spends.map(x=>[x.date,+x.amount||0,x.name||""]):undefined,
-    w:d.wealth?[d.wealth.assets,d.wealth.liabs,d.wealth.goals,d.wealth.proj,d.wealth.history]:null});
+    w:d.wealth?[d.wealth.assets,d.wealth.liabs,d.wealth.goals,d.wealth.proj,d.wealth.history,d.wealth.invest]:null});
 }
 function planBlurb(d,at){
   if(!hasEntries(d)) return "Empty.";

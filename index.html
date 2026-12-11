@@ -1661,6 +1661,38 @@ select.cat[data-c="want"],select.cat option[value="want"]{color:var(--ink-soft)}
   .card>header:has(>.sub):not(:has(>:nth-child(4)))>.sub{grid-column:1/-1;grid-row:2}
   .card>header:has(>.sub):not(:has(>:nth-child(4)))>:nth-child(3){grid-column:2;grid-row:1;margin-left:0;justify-self:end}
 }
+
+/* ---- Debt / Invest switch (3.10.0) ---- */
+.seg{display:inline-flex;margin-top:20px;padding:4px;border-radius:var(--r-ctl);background:var(--paper);gap:2px}
+.seg button{border:0;background:none;font-family:var(--font);font-size:14px;font-weight:500;color:var(--ink-faint);
+  padding:8px 20px;border-radius:9px;cursor:pointer;min-height:36px;transition:background-color .15s var(--ease-out),color .15s var(--ease-out),box-shadow .22s var(--ease-out)}
+@media (hover:hover) and (pointer:fine){.seg button:hover{color:var(--ink-soft)}}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--ink);box-shadow:var(--shadow)}
+:root[data-theme="dark"] .seg button[aria-pressed="true"]{background:var(--line)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .seg button[aria-pressed="true"]{background:var(--line)}}
+/* the investments list, from the Wealth page: pick where the money goes */
+.invrows{display:flex;flex-direction:column}
+.invrow{display:grid;grid-template-columns:20px minmax(0,1fr) auto 120px;align-items:center;gap:14px;min-height:64px;
+  padding:10px 28px;border-top:1px solid var(--hair);cursor:pointer;transition:background-color .15s var(--ease-out)}
+.invrow:first-child{border-top:0}
+@media (hover:hover) and (pointer:fine){.invrow:hover{background:var(--paper)}}
+.invrow input{accent-color:var(--accent);width:18px;height:18px;margin:0}
+.invrow .nm{font-size:15px;font-weight:500;min-width:0}
+.invrow .nm small{display:block;font-size:13px;font-weight:400;color:var(--ink-faint);margin-top:2px}
+.invrow .vl{font-size:15px;text-align:right}
+.invrow .tg{font-size:13px;color:var(--ink-faint);text-align:right}
+.invrow.on .tg{color:var(--accent);font-weight:500}
+.invrange{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+.invrange b{font-weight:500;font-variant-numeric:tabular-nums;min-width:72px}
+.invrange input{flex:1 1 220px;accent-color:var(--accent)}
+#investMode .addrow{text-align:center;font-family:var(--font);font-size:14.5px;color:var(--accent);text-decoration:none}
+#investMode .wchart{padding:8px 0 0}
+#invAfterBody .spnote{margin-top:0;font-size:15px;color:var(--ink-soft);line-height:1.55}
+#invAfterBody .planfoot{margin-top:16px}
+@media(max-width:560px){
+  .invrow{grid-template-columns:20px minmax(0,1fr) auto;padding:10px 20px}
+  .invrow .tg{grid-column:2/-1;text-align:left;margin-top:-6px}
+}
 </style>
 </head>
 <body>
@@ -2197,12 +2229,41 @@ select.cat[data-c="want"],select.cat option[value="want"]{color:var(--ink-soft)}
 <section class="page" id="page-debt">
   <div class="wide">
     <div class="pagehead">
-      <h1>Debt</h1>
-      <p class="lede">Every balance in one place, ordered by what it costs you to keep — and what
+      <h1 id="dmTitle">Debt</h1>
+      <p class="lede" id="dmLede">Every balance in one place, ordered by what it costs you to keep — and what
         it takes to be rid of it.</p>
+      <div class="seg" role="group" aria-label="Debt or investing" id="dmSwitch">
+        <button type="button" data-dm="debt" aria-pressed="true">Debt</button><button type="button" data-dm="invest" aria-pressed="false">Invest</button>
+      </div>
     </div>
 
-    <div class="stack">
+    <div class="stack" id="investMode" hidden>
+      <div class="grid g3" id="invStats"></div>
+
+      <div class="card" id="invAfterCard">
+        <header><h2 class="h3">After you're debt-free</h2>
+          <label class="switch" title="Invest the debt payment once your debt is cleared"><input type="checkbox" id="invAfter" aria-label="Invest the debt payment once your debt is cleared"><span></span></label></header>
+        <div class="body" id="invAfterBody"></div>
+      </div>
+
+      <div class="card">
+        <header><h2 class="h3">Your investments</h2><span class="sub">from the list on your Wealth page</span><span class="fig" id="invTot"></span></header>
+        <div id="invList"></div>
+        <a class="addrow" href="#/wealth">Add or edit investments on the Wealth page</a>
+      </div>
+
+      <div class="card">
+        <header><h2 class="h3">Where it could grow</h2><span class="sub" id="invProjSub"></span></header>
+        <div class="body">
+          <div class="invrange"><span class="tiny">Look ahead</span><b id="invYearsLab">10 years</b>
+            <input type="range" id="invYears" min="1" max="40" step="1" value="10" aria-label="Years to look ahead"></div>
+          <div class="wchart" id="invChart" role="img" aria-label="Projected investments"></div>
+          <div id="invKv" style="margin-top:16px"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack" id="debtMode">
       <div id="debtEx" hidden></div>
       <div class="grid g3" id="debtStats"></div>
 

@@ -9,6 +9,27 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.10.0 — 10 December 2026
+
+**Invest mode on the Debt page, your debt payment invested once the debt is gone, and a Today line on the forecast.**
+
+- **Debt / Invest switch.** The Debt page has a switch at the top. Invest shows what you have invested,
+  where money goes after your debt, and what it could grow to. Waterline remembers which one you left open
+  on each device.
+- **Linked to your Wealth list.** Invest lists the savings, TFSA, RRSP, FHSA, RESP, investment and crypto
+  accounts from the Wealth page, with their values and growth rates. Pick which one gets the money; edit
+  or add accounts on the Wealth page and they show up here.
+- **After you're debt-free.** When your debt plan is in the forecast, the month after its last payment the
+  same monthly amount goes to your chosen investment instead. It appears in the forecast as
+  "To TFSA" (or whichever account you pick), so your balance and Spending money count it. On by default;
+  switch it off on the Invest view.
+- **Where it could grow.** A chart of your investments over 1 to 40 years, each account at its own growth
+  rate plus the debt payment once it starts, with what you put in and what is growth.
+- The Wealth page's projection counts the debt payment as invested once the plan finishes.
+- The Forecast's debt plan banner says where the money goes after you're debt-free.
+- **Today line on the forecast chart.** A labelled line marks today, with a dot on today's balance.
+- Offline cache refreshed (v36).
+
 ## 3.9.0 — 10 December 2026
 
 **A new look: calmer, softer and easier to read at a glance.** Nothing about how Waterline works has
