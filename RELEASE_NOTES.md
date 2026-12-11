@@ -9,6 +9,28 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.11.0 — 10 December 2026
+
+**A new look built around a money forecast: the Today card now works like a weather forecast for your balance.**
+
+- **Conditions band.** On the Overview, the Today card fills with a colour that tells you what's ahead:
+  blue when you're clear, amber when your balance dips under your spending buffer, red when it goes below
+  zero. One line says it plainly ("Clear for the next 6 months.", "Tight around Sun, Dec 27.",
+  "Under on Sat, Dec 26.") with the lowest point and its date.
+- **Seven-day strip.** Under it, the next seven days each show that day's lowest balance and what goes out
+  or comes in; the lowest day is highlighted. On phones the amounts shorten (for example $1.5k) so all
+  seven days fit.
+- **Navy top bar** on every page, with the current page underlined.
+- **New type.** Inter throughout in a tighter, consistent scale; titles are bolder and the serif is gone.
+- **Calmer surfaces.** A cool blue-white background, flat white panels with a thin border and smaller
+  corners, and blue as the action colour. Income is green again, below zero is red.
+- The Forecast's "You stay above zero" summary is now a tinted panel, without the coloured bar down its
+  side.
+- The floating "Lowest point" bar stays out of the way while the Today card is on screen.
+- Remove and add buttons use drawn icons instead of text characters.
+- Every page passes contrast checks in light and dark mode, in all three band colours.
+- Smaller download: the serif font is no longer loaded. Offline cache refreshed (v37).
+
 ## 3.10.0 — 10 December 2026
 
 **Invest mode on the Debt page, your debt payment invested once the debt is gone, and a Today line on the forecast.**

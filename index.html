@@ -8,11 +8,10 @@
 <link rel="canonical" href="https://wtrline.com/">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/newsreader-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f8fa">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1115">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#0d2e57">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1a33">
 <meta name="color-scheme" content="light dark">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Waterline">
@@ -32,35 +31,36 @@
    Layout: 52px translucent nav over five hash-routed pages.
    ============================================================ */
 :root{
-  /* Joy style: cool blue-grey neutrals, one teal accent family, one muted warning colour. */
-  --bg:#f7f8fa;
-  --paper:#f1f3f6;
+  /* Forecast world: clear-sky blue over a cool white ground, navy shell, amber for tight, storm red for under. */
+  --bg:#f3f6fa;
+  --paper:#e9eef5;
   --panel:#ffffff;
-  --ink:#15181f;
-  --ink-soft:#4a505c;
-  --ink-faint:#5f6570;
-  --line:#e2e5ea;
-  --hair:#edeff2;
-  --accent:#0a7184;
-  --accent-deep:#075260;
-  --accent-wash:#e6f2f4;
-  --accent-900:#0b3a44;
-  --signal:#b5553a;
-  --signal-wash:#f9eeea;
-  --gain:#0a7184;
-  --gain-wash:#e6f2f4;
-  --amber:#8a6100;
-  --amber-wash:#fbf4e4;
-  --need:#0a7184;
-  --want:#5e9ea9;
-  --debt:#b5553a;
-  --save:#0b3a44;
-  --r-lg:20px; --r-md:14px; --r-ctl:12px; --pill:980px;
+  --ink:#0e1b2b;
+  --ink-soft:#3d4b5e;
+  --ink-faint:#566376;
+  --line:#d6dee9;
+  --hair:#e4eaf2;
+  --accent:#1764c4;
+  --accent-deep:#0f4e9e;
+  --accent-wash:#e7f0fc;
+  --accent-900:#0d2e57;
+  --signal:#b3261e;
+  --signal-wash:#fcecea;
+  --gain:#137a4d;
+  --gain-wash:#e5f4ec;
+  --amber:#8a5a00;
+  --amber-wash:#fdf1dc;
+  --need:#1764c4;
+  --want:#6aa3e8;
+  --debt:#b3261e;
+  --save:#0d2e57;
+  --wx-clear:#1257aa; --wx-tight:#f2a93b; --wx-under:#a8231c;
+  --r-lg:12px; --r-md:10px; --r-ctl:8px; --pill:980px;
   --font:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-  --serif:"Newsreader","Iowan Old Style",Georgia,serif;
-  --ease:cubic-bezier(.65,0,.35,1);--ease-out:cubic-bezier(.22,1,.36,1);
-  --shadow:0 1px 2px rgba(16,24,40,.03),0 12px 32px -16px rgba(16,24,40,.08);
-  --shadow-2:0 1px 2px rgba(16,24,40,.04),0 24px 48px -24px rgba(16,24,40,.14);
+  --serif:var(--font);
+  --ease:cubic-bezier(.65,0,.35,1);--ease-out:cubic-bezier(.16,1,.3,1);
+  --shadow:0 1px 2px rgba(14,27,43,.05);
+  --shadow-2:0 6px 16px -4px rgba(14,27,43,.14);
   color-scheme:light;
 }
 /* Picking Light means light: "only" stops phone browsers (Chrome's auto-dark, Samsung Internet)
@@ -68,28 +68,30 @@
 :root[data-theme="light"]{color-scheme:only light}
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#0f1115; --paper:#1d2128; --panel:#171a20;
-    --ink:#eef0f3; --ink-soft:#a9afba; --ink-faint:#8f96a3;
-    --line:#2a2f38; --hair:#23272f;
-    --accent:#5cc6d6; --accent-deep:#8adae5; --accent-wash:#10292f; --accent-900:#0f3d47;
-    --signal:#e8957c; --signal-wash:#2b1913;
-    --gain:#5cc6d6; --gain-wash:#10292f;
-    --amber:#d9b26a; --amber-wash:#2a2213;
-    --need:#5cc6d6; --want:#5aaebb; --debt:#e8957c; --save:#a8e3ec;
-    --shadow:none; --shadow-2:none;
+    --bg:#0b1220; --paper:#18233a; --panel:#111a2c;
+    --ink:#e8eef7; --ink-soft:#aab6c8; --ink-faint:#8f9cb2;
+    --line:#26334c; --hair:#1d2942;
+    --accent:#62a8ff; --accent-deep:#93c3ff; --accent-wash:#12284a; --accent-900:#0a1a33;
+    --signal:#ff8a80; --signal-wash:#2c1416;
+    --gain:#52d39c; --gain-wash:#0f2a1f;
+    --amber:#f2b85c; --amber-wash:#2b2210;
+    --need:#62a8ff; --want:#3f78bd; --debt:#ff8a80; --save:#a9cdff;
+    --wx-clear:#164a8f; --wx-tight:#6e4508; --wx-under:#8f1f19;
+    --shadow:none; --shadow-2:0 6px 16px -4px rgba(0,0,0,.5);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#0f1115; --paper:#1d2128; --panel:#171a20;
-    --ink:#eef0f3; --ink-soft:#a9afba; --ink-faint:#8f96a3;
-    --line:#2a2f38; --hair:#23272f;
-    --accent:#5cc6d6; --accent-deep:#8adae5; --accent-wash:#10292f; --accent-900:#0f3d47;
-    --signal:#e8957c; --signal-wash:#2b1913;
-    --gain:#5cc6d6; --gain-wash:#10292f;
-    --amber:#d9b26a; --amber-wash:#2a2213;
-    --need:#5cc6d6; --want:#5aaebb; --debt:#e8957c; --save:#a8e3ec;
-    --shadow:none; --shadow-2:none;
+  --bg:#0b1220; --paper:#18233a; --panel:#111a2c;
+    --ink:#e8eef7; --ink-soft:#aab6c8; --ink-faint:#8f9cb2;
+    --line:#26334c; --hair:#1d2942;
+    --accent:#62a8ff; --accent-deep:#93c3ff; --accent-wash:#12284a; --accent-900:#0a1a33;
+    --signal:#ff8a80; --signal-wash:#2c1416;
+    --gain:#52d39c; --gain-wash:#0f2a1f;
+    --amber:#f2b85c; --amber-wash:#2b2210;
+    --need:#62a8ff; --want:#3f78bd; --debt:#ff8a80; --save:#a9cdff;
+    --wx-clear:#164a8f; --wx-tight:#6e4508; --wx-under:#8f1f19;
+    --shadow:none; --shadow-2:0 6px 16px -4px rgba(0,0,0,.5);
     color-scheme:dark;
 }
 
@@ -1528,86 +1530,82 @@ div.tdrow{cursor:default}
 .daypanel .tdform{margin:0 22px 18px}
 
 /* ============================================================
-   JOY LAYER (3.9.0) — Joy_7480 dashboard style.
-   Newsreader serif for titles, Inter for everything else and every number.
-   White cards float on a soft blue-grey canvas with a quiet shadow; the one
-   deep surface (the lowest-point panel) is flat. Calm, short, ease-out motion.
+   FORECAST LAYER (3.11.0) — Waterline reads like the morning weather forecast.
+   Navy shell bar; the Today card is a conditions band coloured by what's ahead
+   (clear blue, tight amber, under red) with a seven-day strip of daily lows.
+   One family (Inter), fixed rem scale, flat panels with a hairline.
    ============================================================ */
 @font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;
   src:url(/fonts/inter-latin.woff2) format("woff2");
   unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
-@font-face{font-family:"Newsreader";font-style:normal;font-weight:200 800;font-display:swap;
-  src:url(/fonts/newsreader-latin.woff2) format("woff2");
-  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 body{font-size:16px;letter-spacing:-.006em;font-optical-sizing:auto;font-feature-settings:"cv11","ss01"}
 .num,b,strong{font-variant-numeric:tabular-nums}
-b,strong{font-weight:500}
-:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:2px}
+b,strong{font-weight:600}
+::selection{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+input,select,textarea{caret-color:var(--accent);accent-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-/* ---- titles: serif, regular weight, balanced ---- */
-h1,h2,.pagehead h1,.hero h1{font-family:var(--serif);font-weight:400;font-optical-sizing:auto}
-h1{font-size:clamp(36px,4.6vw,52px);letter-spacing:-.018em;line-height:1.08}
-h2{font-size:clamp(26px,2.8vw,32px);letter-spacing:-.012em;line-height:1.15}
-h3,.h3{font-weight:500;letter-spacing:-.008em}
-.card>header .h3,.card>header h2,.card>header h3{font-family:var(--serif);font-weight:400;font-size:24px;letter-spacing:-.01em;line-height:1.2}
-.ftext .h3{font-family:var(--serif);font-weight:400;font-size:28px;letter-spacing:-.01em}
-.lede{color:var(--ink-soft);text-wrap:pretty}
-.pagehead{margin-bottom:40px}
-.pagehead h1{margin-bottom:12px}
-main{padding-block:48px 96px}
+/* ---- type: one family, fixed scale (1.2), weight does the work ---- */
+h1,h2,h3,.h3,.pagehead h1,.hero h1{font-family:var(--font);font-optical-sizing:auto}
+h1{font-size:2.25rem;font-weight:650;letter-spacing:-.025em;line-height:1.1}
+h2{font-size:1.5rem;font-weight:650;letter-spacing:-.018em;line-height:1.2}
+h3,.h3{font-size:1.125rem;font-weight:600;letter-spacing:-.01em}
+.card>header .h3,.card>header h2,.card>header h3{font-size:1.125rem;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.hero h1{font-size:clamp(2.25rem,5vw,3.5rem);letter-spacing:-.03em}
+.ftext .h3{font-size:1.5rem;font-weight:650;letter-spacing:-.018em}
+.lede{color:var(--ink-soft);text-wrap:pretty;font-size:1.0625rem}
+.pagehead{margin-bottom:28px}
+.pagehead h1{margin-bottom:8px}
+main{padding-block:36px 96px}
+@media(max-width:760px){ h1{font-size:1.875rem} .lede{font-size:1rem} main{padding-block:24px 96px} .pagehead{margin-bottom:20px} }
 
-/* ---- nav: quiet, the active page underlined in the accent ---- */
-nav.top{background:color-mix(in srgb,var(--bg) 84%,transparent);border-bottom-color:var(--hair)}
-.mark{font-weight:500}
-.nav-links a{font-size:13.5px;opacity:1;color:var(--ink-faint);border-bottom-width:2px;transition:color .15s var(--ease-out),border-color .22s var(--ease-out)}
-@media (hover:hover) and (pointer:fine){.nav-links a:hover{color:var(--ink-soft)}}
-.nav-links a.on{color:var(--ink);border-bottom-color:var(--accent)}
-.themebtn,.acctrig,.menubtn{border-color:var(--line);background:var(--panel)}
-.acctmenu{border-color:var(--hair);border-radius:16px;box-shadow:var(--shadow-2),0 2px 6px rgba(16,24,40,.04)}
+/* ---- shell: a navy bar, the one constant colour across pages ---- */
+nav.top{background:var(--accent-900);border-bottom:0;backdrop-filter:none;-webkit-backdrop-filter:none;color:#fff}
+nav.top .mark,nav.top .pagename{color:#fff}
+.nav-links a{font-size:14px;opacity:1;color:rgba(255,255,255,.72);border-bottom:2px solid transparent;padding:15px 0 13px;
+  transition:color .15s var(--ease-out),border-color .2s var(--ease-out)}
+@media (hover:hover) and (pointer:fine){.nav-links a:hover{color:#fff;text-decoration:none}}
+.nav-links a.on{color:#fff;border-bottom-color:#8cc0ff}
+.themebtn,.acctrig,.menubtn{border-color:rgba(255,255,255,.22)!important;background:rgba(255,255,255,.06)!important;color:#fff!important}
+@media (hover:hover) and (pointer:fine){.themebtn:hover,.acctrig:hover,.menubtn:hover{background:rgba(255,255,255,.14)!important}}
+.acctrig .avatar{background:rgba(255,255,255,.16);color:#fff}
+.acctmenu{border-color:var(--line);border-radius:12px;box-shadow:var(--shadow-2)}
 
-/* ---- cards: borderless, soft shadow, generous padding ---- */
-.card{border:0;box-shadow:var(--shadow)}
-.card>header{padding:24px 28px 20px;border-bottom-color:var(--hair);gap:14px}
-.card .body{padding:28px}
-.stack{gap:24px}
-.grid{gap:24px}
-.demoframe{border:0;box-shadow:var(--shadow)}
+/* ---- panels: flat white, a hairline, 12px corners ---- */
+.card{border:1px solid var(--line);box-shadow:var(--shadow)}
+.card>header{padding:18px 24px 16px;border-bottom-color:var(--hair);gap:12px}
+.card .body{padding:24px}
+.stack{gap:20px}
+.grid{gap:16px}
+.demoframe{border:1px solid var(--line);box-shadow:var(--shadow)}
 .fvis{border:0;background:var(--paper)}
-@media(max-width:760px){
-  .card>header{padding:20px 20px 16px}
-  .card .body{padding:20px}
-  .stack,.grid{gap:16px}
-  .pagehead{margin-bottom:28px}
-  main{padding-block:32px 96px}
-}
-/* Dark mode: no shadows anywhere, cards separated by a hairline instead. */
-:root[data-theme="dark"] .card,:root[data-theme="dark"] .demoframe{box-shadow:none;outline:1px solid var(--hair);outline-offset:-1px}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .card,:root:not([data-theme="light"]) .demoframe{box-shadow:none;outline:1px solid var(--hair);outline-offset:-1px}}
+.stat{border:1px solid var(--line);padding:20px 22px}
+.stat .h4{font-weight:500;font-size:.875rem;color:var(--ink-soft)}
+.stat>b{font-weight:650;letter-spacing:-.025em}
+@media(max-width:760px){ .card>header{padding:16px 18px 14px} .card .body{padding:18px} .stack,.grid{gap:14px} }
 
-/* ---- buttons: 12px corners, flat, a calm darken on hover ---- */
-.btn{border-radius:var(--r-ctl);font-size:15px;font-weight:500;padding:12px 22px;
+/* ---- controls ---- */
+.btn{border-radius:var(--r-ctl);font-size:15px;font-weight:600;padding:11px 20px;
   transition:background-color .15s var(--ease-out),transform .1s var(--ease-out),color .15s var(--ease-out)}
-.btn.sm,.sm{font-size:14px;padding:9px 16px}
-.fill{box-shadow:none}
-@media (hover:hover) and (pointer:fine){.btn:hover{transform:translateY(-1px)}}
+.btn.sm,.sm{font-size:14px;padding:8px 14px}
 .btn:active{transform:scale(.98)}
 .ghost{border-color:var(--line);color:var(--ink)}
 @media (hover:hover) and (pointer:fine){.ghost:hover{background:var(--paper);border-color:var(--line)}}
 .chip{border-color:var(--line);transition:background-color .15s var(--ease-out),color .15s var(--ease-out),border-color .15s var(--ease-out)}
-.chip.on{background:var(--accent-wash);border-color:transparent;color:var(--accent-deep);font-weight:500}
+.chip.on{background:var(--accent-wash);border-color:transparent;color:var(--accent-deep);font-weight:600}
 :root[data-theme="dark"] .chip.on{color:var(--accent)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .chip.on{color:var(--accent)}}
 .modeswitch{background:var(--paper);border-color:transparent}
 .modeswitch button[aria-pressed="true"]{box-shadow:var(--shadow)}
-.seedpill{background:var(--panel);border-color:transparent;box-shadow:var(--shadow)}
+.seedpill{background:var(--panel);border:1px solid var(--line);box-shadow:none}
 select.cat[data-c="want"],select.cat option[value="want"]{color:var(--ink-soft)}
 /* Filled action chips keep their own colours over the soft "selected" chip style. */
 :root .planbar .chip.on,:root[data-theme] .planbar .chip.on{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 .cwbar .chip.on{background:var(--accent-wash);border-color:transparent;color:var(--accent-deep)}
-.stat{border:0;padding:24px 28px}
+.stat{border:1px solid var(--line);padding:20px 22px}
 .stat .h4{font-weight:400;font-size:13.5px;color:var(--ink-faint)}
-.stat>b{font-weight:400;letter-spacing:-.03em}
+.stat>b{font-weight:650;letter-spacing:-.025em}
 .prevtag{font-family:var(--font);font-weight:500;vertical-align:middle}
 .bucket.want .h4{color:var(--ink-soft)!important} /* light teal fills read well, but not as text */
 /* The lowest day on the calendar: in dark mode the fill is light, so its text goes dark. */
@@ -1616,43 +1614,65 @@ select.cat[data-c="want"],select.cat option[value="want"]{color:var(--ink-soft)}
 :root[data-theme="dark"] .stat{outline:1px solid var(--hair);outline-offset:-1px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .stat{outline:1px solid var(--hair);outline-offset:-1px}}
 
-/* ---- the hero numbers: large, regular-weight Inter ---- */
-.spbig{font-family:var(--font);font-weight:400;font-size:clamp(44px,6vw,64px);letter-spacing:-.04em;line-height:1}
-.spk,.pk-k,.tdhero .spk{font-size:12px;font-weight:500;letter-spacing:.08em;color:var(--ink-faint)}
+/* ---- big numbers: Inter 650, tight ---- */
+.spbig{font-family:var(--font);font-weight:650;font-size:clamp(2.5rem,5vw,3rem);letter-spacing:-.035em;line-height:1}
+.spk,.pk-k,.tdhero .spk{font-size:.875rem;font-weight:500;letter-spacing:0;text-transform:none;color:var(--ink-soft)}
 .spsub{color:var(--ink-soft)}
-.spbar{height:4px!important;border-radius:var(--pill)}
+.spbar{height:6px!important;border-radius:var(--pill)}
 
-/* ---- the lowest-point panel: the one deep surface. Flat, white type, white line. ---- */
-.fcpeek{background:var(--accent-900);color:#fff;border:0!important;box-shadow:none!important;outline:0!important;
-  padding:28px 32px 22px;gap:10px 32px;position:relative;overflow:hidden;
-  background-image:linear-gradient(140deg,var(--accent-900),color-mix(in srgb,var(--accent-900) 82%,#1c6b78))}
-.fcpeek::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .22s var(--ease-out);pointer-events:none;border-radius:inherit}
-@media (hover:hover) and (pointer:fine){.fcpeek:hover::after{opacity:.05}}
-.fcpeek .pk-k{color:rgba(255,255,255,.66)}
-.fcpeek .pk-h{color:#fff;font-weight:400;font-size:clamp(24px,2.6vw,30px);letter-spacing:-.02em;line-height:1.15}
-.fcpeek .pk-h.neg{color:#f6b8a4}
-.fcpeek .pk-s{color:rgba(255,255,255,.72)}
-.fcpeek .spark{height:84px}
-.fcpeek .spark .ln{stroke:rgba(255,255,255,.82);stroke-width:2}
-.fcpeek .spark .ar{fill:#fff;opacity:.1}
-.fcpeek .spark .z{stroke:rgba(255,255,255,.32)}
-.fcpeek .pk-go{color:#fff;border-top-color:rgba(255,255,255,.12)!important;font-size:14px}
-.fcpeek .pk-go svg{transition:transform .22s var(--ease-out)}
-@media (hover:hover) and (pointer:fine){.fcpeek:hover .pk-go svg{transform:translateX(2px)}}
-
-/* ---- the floating forecast bar on phones: light, soft ---- */
-.fcbar{border-color:transparent!important;box-shadow:var(--shadow-2),0 1px 3px rgba(16,24,40,.06)!important}
-.toast{border-radius:14px}
-
-/* ---- first load: sections rise 8px, staggered in reading order ---- */
-@media (prefers-reduced-motion:no-preference){
-  .page.on{animation:none}
-  .page.on .pagehead,.page.on .stack>*{animation:joyin .3s var(--ease-out) both}
-  .page.on .stack>*:nth-child(1){animation-delay:.06s} .page.on .stack>*:nth-child(2){animation-delay:.12s}
-  .page.on .stack>*:nth-child(3){animation-delay:.18s} .page.on .stack>*:nth-child(4){animation-delay:.24s}
-  .page.on .stack>*:nth-child(n+5){animation-delay:.3s}
-  @keyframes joyin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* ---- the conditions band: the Today card coloured by what's ahead ---- */
+#fcPeek{display:none}
+.todaycard{--bt:#fff;--bt2:rgba(255,255,255,.9);--bt3:rgba(255,255,255,.11);--bmin:#fff;--bmint:var(--accent-deep);
+  background:var(--wx-clear);color:var(--bt);border:0;box-shadow:none;transition:background-color .3s var(--ease-out)}
+.todaycard.wx-tight{background:var(--wx-tight);--bt:#2a1a00;--bt2:rgba(42,26,0,.78);--bt3:rgba(42,26,0,.1);--bmin:#2a1a00;--bmint:#fff}
+.todaycard.wx-under{background:var(--wx-under);--bmint:var(--wx-under)}
+:root[data-theme="dark"] .todaycard.wx-tight{--bt:#fff;--bt2:rgba(255,255,255,.82);--bt3:rgba(255,255,255,.14);--bmin:#fff;--bmint:#4a3006}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .todaycard.wx-tight{--bt:#fff;--bt2:rgba(255,255,255,.82);--bt3:rgba(255,255,255,.14);--bmin:#fff;--bmint:#4a3006}}
+:root[data-theme="dark"] .todaycard,:root[data-theme="dark"] .todaycard *{--bmint:var(--accent-900)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .todaycard{--bmint:var(--accent-900)}}
+.todaycard>header{border-bottom-color:var(--bt3)}
+.todaycard>header .h3,.todaycard>header h2{color:var(--bt)}
+.todaycard>header .sub{color:var(--bt2)}
+.todaycard>header a{color:var(--bt);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.todaycard .tdhero .spk{color:var(--bt2)}
+.todaycard .spbig,.todaycard .spbig.neg{color:var(--bt)}
+.todaycard .spsub{color:var(--bt2)}
+.todaycard .tdfold{background:var(--bt3);border-color:transparent;color:var(--bt)}
+.todaycard .tdfold i{color:var(--bt2)}
+.tdfold svg{transition:transform .2s var(--ease-out)}
+.tdfold[aria-expanded="true"] svg{transform:rotate(180deg)}
+.wxcond{margin-top:14px;font-size:1rem;line-height:1.45;color:var(--bt2);max-width:62ch}
+.wxcond b{color:var(--bt);font-weight:650}
+.wxstrip{list-style:none;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:18px 0 0;padding:0}
+.wxstrip li{display:flex;flex-direction:column;align-items:center;gap:1px;padding:12px 4px 11px;border-radius:10px;
+  background:var(--bt3);color:var(--bt);min-width:0;text-align:center}
+.wxstrip .wd{font-size:.8125rem;font-weight:600}
+.wxstrip .dn{font-size:.75rem;color:var(--bt2);margin-bottom:6px}
+.wxstrip .lo{font-size:1.0625rem;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wxstrip .mv{font-size:.75rem;color:var(--bt2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.wxstrip .lo i{font-style:normal} .wxstrip .ls{display:none}
+nav.top .whoami,nav.top .acctrig span{color:#fff}
+.wxstrip li.min{background:var(--bmin);color:var(--bmint)}
+.wxstrip li.min .dn,.wxstrip li.min .mv{color:var(--bmint);opacity:.8}
+.wxstrip li.neg .lo{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+@media(max-width:560px){
+  .wxstrip{gap:4px} .wxstrip li{padding:10px 2px 9px;border-radius:8px}
+  .wxstrip .lo{font-size:.9375rem} .wxstrip .wd{font-size:.75rem} .wxstrip .mv{font-size:.6875rem}
+  .wxstrip .lf{display:none} .wxstrip .ls{display:inline}
 }
+/* the week detail opens on a white sheet inside the band, so lists stay readable */
+.todaycard #tdWeek{background:var(--panel);color:var(--ink);border-radius:10px;padding:16px 18px;margin-top:18px}
+.todaycard #tdWeek .chip:not(.on){color:var(--ink-soft)}
+
+/* ---- Forecast verdict: a full tinted panel, no side bar ---- */
+.verdict{border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-left-width:1px;background:var(--accent-wash);box-shadow:none}
+.verdict.under{border-color:color-mix(in srgb,var(--signal) 40%,var(--line));background:var(--signal-wash)}
+.rverdict{border-left:0;border:1px solid #d6dee9;border-radius:6px}
+
+/* ---- the floating forecast bar on phones ---- */
+.fcbar{border:1px solid var(--line)!important;box-shadow:var(--shadow-2)!important}
+.toast{border-radius:10px}
+.page.on{animation:pagein .18s var(--ease-out) both}
 
 /* Phones: title and its action share the first row; the date or note goes underneath. */
 @media(max-width:560px){
@@ -1935,7 +1955,9 @@ select.cat[data-c="want"],select.cat option[value="want"]{color:var(--ink-soft)}
         <header><h2 class="h3">Today</h2><span class="sub" id="tdDate"></span><a href="#/forecast">Full forecast</a></header>
         <div class="body">
           <div class="tdtop"><div class="tdhero"><span class="spk">Balance today</span><b class="spbig" id="tdBal"></b><span class="spsub" id="tdSub" hidden></span></div>
-            <button class="tdfold" type="button" id="tdFold" aria-expanded="false" aria-controls="tdWeek"><span id="tdFoldTxt">Next 7 days</span><i aria-hidden="true">&#9662;</i></button></div>
+            <button class="tdfold" type="button" id="tdFold" aria-expanded="false" aria-controls="tdWeek"><span id="tdFoldTxt">Next 7 days</span><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+          <p class="wxcond" id="tdCond" aria-live="polite"></p>
+          <ol class="wxstrip" id="tdStrip" aria-label="The next 7 days, each day's lowest balance"></ol>
           <div id="tdWeek" hidden>
           <div class="tdbar"><span class="chiprow" role="group" aria-label="View">
             <button class="chip" type="button" data-tdview="list">List</button><button class="chip" type="button" data-tdview="cal">Calendar</button></span>

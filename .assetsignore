@@ -4,3 +4,6 @@ android
 wrangler.jsonc
 .assetsignore
 schema.sql
+.impeccable
+PRODUCT.md
+DESIGN.md

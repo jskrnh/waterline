@@ -1,0 +1,3 @@
+{"world":"forecast","mode":"operate","font":"Inter","radius":{"panel":12,"control":8},
+ "light":{"bg":"#f3f6fa","panel":"#ffffff","ink":"#0e1b2b","accent":"#1764c4","shell":"#0d2e57","signal":"#b3261e","gain":"#137a4d","wxClear":"#1257aa","wxTight":"#f2a93b","wxUnder":"#a8231c"},
+ "dark":{"bg":"#0b1220","panel":"#111a2c","ink":"#e8eef7","accent":"#62a8ff","shell":"#0a1a33","signal":"#ff8a80","gain":"#52d39c","wxClear":"#164a8f","wxTight":"#6e4508","wxUnder":"#8f1f19"}}
