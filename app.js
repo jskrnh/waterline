@@ -235,7 +235,7 @@ function payoffSchedule(debts,pay,cap){
     const give=(d,q)=>{ d.bal-=q; pool-=q; paid.set(d,(paid.get(d)||0)+q); };
     list.forEach(d=>{ if(d.bal>0) give(d,Math.min(d.min,d.bal,pool)); });
     for(const d of list){ if(pool<=0.005) break; if(d.bal>0) give(d,Math.min(pool,d.bal)); }
-    months.push([...paid].filter(([,a])=>a>0.005).map(([d,a])=>({id:d.id,name:d.name||"Debt",amt:Math.round(a*100)/100})));
+    months.push([...paid].filter(([,a])=>a>0.005).map(([d,a])=>({id:d.id,name:d.name||"Debt",amt:Math.round(a*100)/100,min:d.min})));
     if(list.every(d=>d.bal<=0.005)) return months;
   }
   return null;
@@ -382,17 +382,34 @@ function project(sc,opt){
   sc.outflow.forEach(it=>{ if(pausedByPlan(it,plan)) return;   // the plan already pays these debts
     const k=flow(it,"out",A); if(k)
     occurrences(it,from,to).forEach(d=>push(d,it.name||"Bill",k*(+it.amount||0),null,it.cat,it.freq)); });
-  if(plan) plan.schedule.forEach((pays,i)=>{
-    const d=plan.dates[i]; if(d<from||d>to) return;
-    pays.forEach(x=>push(d,x.name,-x.amt,null,"debt","plan"));
-  });
+  if(plan){
+    /* A loan or card set up under "Loans and cards" keeps its real payments on their real dates while
+       the plan runs; the plan adds only the extra above that loan's own payment, on the plan date. */
+    const lastMonth=new Map();
+    plan.schedule.forEach((pays,i)=>pays.forEach(x=>lastMonth.set(x.id,i)));
+    plan.schedule.forEach((pays,i)=>{
+      const d=plan.dates[i], next=i+1<plan.dates.length?plan.dates[i+1]:planMonth(plan,i+1);
+      pays.forEach(x=>{
+        const L=(doc.loans||[]).find(l=>l.id===x.id);
+        if(!L){ if(d>=from&&d<=to) push(d,x.name,-x.amt,null,"debt","plan"); return; }
+        const minM=+x.min||0, own=Math.min(x.amt,minM), extra=r2(x.amt-own), fin=lastMonth.get(x.id)===i;
+        let left=fin?own:Infinity;                          // the month it clears: only what's left
+        amortize(L).rows.forEach(rw=>{ if(rw.date<d||rw.date>=next||left<=0.005) return;
+          const a=r2(Math.min(rw.pay,left)); left-=a;
+          if(rw.date>=from&&rw.date<=to) push(rw.date,loanLabel(L),-a,null,"debt",L.kind==="card"?"card":"loan"); });
+        if(extra>0.005&&d>=from&&d<=to) push(d,`${loanLabel(L)} (extra)`,-extra,null,"debt","plan");
+      });
+    });
+  }
   /* once the plan has cleared every debt, the same payment keeps going out, into investing */
   const aft=plan?afterDebt(plan):null;
   if(aft) for(let i=plan.schedule.length;i<plan.schedule.length+1200;i++){
     const d=planMonth(plan,i); if(d>to) break; if(d>=from) push(d,aft.label,-aft.pay,null,"save","invest");
   }
-  if(!planRuns) (doc.loans||[]).forEach(L=>{ if(!L.fc||loanAcct(L,sc)!==A) return;
-    amortize(L).rows.forEach(rw=>{ if(rw.date>=from&&rw.date<=to) push(rw.date,loanLabel(L),-rw.pay,null,"debt",L.kind==="card"?"card":"loan"); });
+  const planAt=planRuns?debtPlan(opt.plan==="force"):null;
+  (doc.loans||[]).forEach(L=>{ if(!L.fc||loanAcct(L,sc)!==A) return;
+    amortize(L).rows.forEach(rw=>{ if(planAt&&rw.date>=planAt.start) return;   // from then on the plan schedules it
+      if(rw.date>=from&&rw.date<=to) push(rw.date,loanLabel(L),-rw.pay,null,"debt",L.kind==="card"?"card":"loan"); });
   });
   (sc.oneoffs||[]).forEach(o=>{
     if(!o.date||!o.amount||acctOf(o)!==A) return;
@@ -1970,7 +1987,7 @@ function loanSummary(L,a){
     +stat(mYear(a.end),done>=a.rows.length?"paid off":"paid off by")
     +stat(money2(a.interest),"total interest")
     +stat(money2(left),"owed today");
-  if(L.fc&&debtPlan()) h+=`<div class="note warn">Your debt plan is in the forecast, so it pays this ${card?"card":"loan"} instead while it runs.</div>`;
+  if(L.fc&&debtPlan()) h+=`<div class="note warn">Your debt plan is in the forecast. This ${card?"card":"loan"}'s own payments stay on their dates, and any extra the plan puts toward it lands on the plan date.</div>`;
   else if(L.fc){                                    // the same payment already sitting on Overview would count twice
     const nm=loanLabel(L).toLowerCase();
     const dup=state.outflow.find(it=>!ended(it)&&((it.name||"").trim().toLowerCase()===nm

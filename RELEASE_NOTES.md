@@ -9,6 +9,19 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.11.2 — 10 December 2026
+
+**Fixed: loan payments with the debt plan on.**
+
+- Loans and cards set up under "Loans and cards" now keep their real payments on their real dates while
+  the debt plan is in the forecast. Before, the plan replaced them with one monthly payment on the plan
+  date (for example $296.62 on the 15th instead of $136.90 every two weeks).
+- Loan payments due before the plan's start date were missing from the forecast. They're back.
+- Any extra the plan adds above a loan's own payment shows separately on the plan date, as
+  "Loan name (extra)". Once the plan clears a loan, its payments stop.
+- The note under each loan on the Debt page explains this.
+- Offline cache refreshed (v39).
+
 ## 3.11.1 — 10 December 2026
 
 **More room on phones.**
