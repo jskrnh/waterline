@@ -174,9 +174,9 @@ function step(d,freq,dir){
   const n=new Date(d);
   if(freq==="weekly")n.setDate(n.getDate()+7*dir);
   else if(freq==="biweekly")n.setDate(n.getDate()+14*dir);
-  else if(freq==="monthly")n.setMonth(n.getMonth()+dir);
-  else if(freq==="quarterly")n.setMonth(n.getMonth()+3*dir);
-  else if(freq==="yearly")n.setFullYear(n.getFullYear()+dir);
+  else if(freq==="monthly"||freq==="quarterly"||freq==="yearly"){       // month-end safe: Jan 31 + 1 month is Feb 28
+    const k=(freq==="monthly"?1:freq==="quarterly"?3:12)*dir, day=n.getDate();
+    n.setDate(1); n.setMonth(n.getMonth()+k); n.setDate(Math.min(day,new Date(n.getFullYear(),n.getMonth()+1,0).getDate())); }
   else n.setDate(n.getDate()+3650*dir);
   return n;
 }
@@ -219,26 +219,65 @@ const monthly=(it,start)=>ended(it,start)?0:({weekly:(+it.amount||0)*52/12,biwee
   monthly:+it.amount||0,quarterly:(+it.amount||0)/3,yearly:(+it.amount||0)/12}[it.freq]||0);
 
 /* ============================================================
-   5b. DEBT PLAN IN THE FORECAST
-   The Debt page's payoff plan, turned into real dated payments: each month the
-   plan's payment is split the way the avalanche spends it, until every debt clears.
+   5b. PAYOFF — one engine for the Debt page and the forecast.
+   It walks the real calendar from the plan's first payment date:
+   - a debt on the Debt page list accrues a month's interest and is paid its minimum on the plan date;
+   - a loan or card from "Loans and cards" keeps its own payments on its own dates (interest per period);
+   - whatever is left of the monthly budget after those goes, on the plan date, to the highest-rate debt
+     still owing (the avalanche). A debt that clears frees its share for the next one.
+   Everything the forecast shows for the plan comes from these events, so a loan stops exactly when it's paid.
    ============================================================ */
-function payoffSchedule(debts,pay,cap){
-  const list=debts.map(d=>({id:d.id,name:d.name,bal:+d.balance||0,r:(+d.apr||0)/100/12,min:+d.minimum||0}))
-                  .filter(d=>d.bal>0.005).sort((a,b)=>b.r-a.r);
-  if(!list.length) return null;
-  if(pay<list.reduce((a,d)=>a+d.min,0)-0.005) return null;
-  const months=[];
-  for(let m=0;m<(cap||600);m++){
-    list.forEach(d=>{ if(d.bal>0) d.bal*=(1+d.r); });
-    let pool=pay; const paid=new Map();
-    const give=(d,q)=>{ d.bal-=q; pool-=q; paid.set(d,(paid.get(d)||0)+q); };
-    list.forEach(d=>{ if(d.bal>0) give(d,Math.min(d.min,d.bal,pool)); });
-    for(const d of list){ if(pool<=0.005) break; if(d.bal>0) give(d,Math.min(pool,d.bal)); }
-    months.push([...paid].filter(([,a])=>a>0.005).map(([d,a])=>({id:d.id,name:d.name||"Debt",amt:Math.round(a*100)/100,min:d.min})));
-    if(list.every(d=>d.bal<=0.005)) return months;
+const PER_YEAR={monthly:12,biweekly:26,weekly:52};
+function payoffSim(debts,pay,start,cap){
+  cap=cap||600; start=start||parseD(nextFirst());
+  const loanOf=id=>(doc.loans||[]).find(L=>L.id===id);
+  const list=debts.map(d=>{
+    const L=d.loan&&loanOf(d.id), a=L&&amortize(L);
+    if(L&&a.rows.length&&!a.err){
+      const day0=addDays(start,-1), rows=a.rows.filter(r=>r.date>=start), before=a.rows.filter(r=>r.date<start).pop();
+      // interest runs by the day between payments: `t` is where it was last counted, `acc` what has built up since
+      const gap=a.freq==="weekly"?7:a.freq==="biweekly"?14:30.44;
+      const t=before?before.date:addDays(rows.length?rows[0].date:start,-gap);
+      return{id:d.id,name:loanLabel(L),loan:true,kind:L.kind,apr:+L.apr||0,bal:loanLeft(L,day0),
+        rp:(+L.apr||0)/100/a.ppy,pmt:a.pay,rows,ri:0,eq:+d.minimum||Math.round(a.pay*a.ppy/12*100)/100,t,acc:0,gap};   // the same monthly figure the Debt page shows
+    }
+    return{id:d.id,name:d.name||"Debt",loan:false,apr:+d.apr||0,bal:+d.balance||0,r:(+d.apr||0)/1200,min:+d.minimum||0};
+  }).filter(d=>d.bal>0.005);
+  if(!list.length) return{months:0,paid:0,interest:0,order:[],events:[],end:null};
+  const owedAtStart=list.reduce((t,d)=>t+d.bal,0);
+  const floor=list.reduce((t,d)=>t+(d.loan?d.eq:d.min),0);
+  if(pay<floor-0.005) return null;
+  const byRate=[...list].sort((x,y)=>y.apr-x.apr);
+  const events=[], order=[]; let paid=0, month=0;
+  const give=(d,amt,date,extra)=>{ amt=Math.round(Math.min(amt,d.bal)*100)/100; if(amt<=0.004) return 0;
+    d.bal=Math.max(0,d.bal-amt); if(d.bal<0.005) d.bal=0; paid+=amt;
+    events.push({date,id:d.id,name:d.name,amt,extra:!!extra,loan:d.loan,kind:d.kind}); return amt; };
+  const at=i=>{ const y=start.getFullYear(), m=start.getMonth()+i, n=new Date(y,m+1,0).getDate(); return new Date(y,m,Math.min(start.getDate(),n)); };
+  // a loan's interest up to `date`, as a share of its current payment period (a full period = one period's rate)
+  const accrue=(d,date)=>{ const next=d.rows[d.ri], prev=d.ri>0?d.rows[d.ri-1].date:d.t0||d.t;
+    const len=next?Math.max(1,(next.date-prev)/864e5):d.gap, days=Math.max(0,(date-d.t)/864e5);
+    d.acc+=d.bal*d.rp*Math.min(days,len)/len; d.t=date; };
+  list.forEach(d=>{ if(d.loan) d.t0=d.t; });
+  while(month<cap){
+    const d0=at(month), d1=at(month+1);
+    // plan date: debt-list minimums, then the rest of the budget to the highest rate
+    let left=pay;
+    list.forEach(d=>{ if(d.loan) { if(d.bal>0) left-=d.eq; return; } if(d.bal<=0) return;
+      d.bal*=1+d.r; left-=give(d,Math.min(d.min,d.bal),d0,false); });
+    for(const d of byRate){ if(left<=0.005) break; if(d.bal<=0) continue;
+      if(d.loan){ accrue(d,d0); const owe=d.bal+d.acc; if(left>=owe-0.005){ d.bal+=d.acc; d.acc=0; } }   // paying it off settles the interest too
+      left-=give(d,left,d0,true); }
+    // the loans' own payments that fall before the next plan date
+    const due=[]; list.forEach(d=>{ if(!d.loan) return; for(let k=d.ri;k<d.rows.length&&d.rows[k].date<d1;k++) due.push([d.rows[k].date,d,k]); });
+    due.sort((x,y)=>x[0]-y[0]).forEach(([date,d,k])=>{ d.ri=k; if(d.bal<=0){ d.ri=k+1; return; }
+      accrue(d,date); d.bal+=d.acc; d.acc=0; d.ri=k+1;
+      give(d,k===d.rows.length-1?d.bal:Math.min(d.pmt,d.bal),date,false); });
+    month++;
+    list.forEach(d=>{ if(d.bal<=0&&!d.done){ d.done=true; order.push({id:d.id,name:d.name,month}); } });
+    if(list.every(d=>d.bal<=0)) break;
   }
-  return null;
+  if(list.some(d=>d.bal>0)) return null;
+  return{months:month,paid,interest:paid-owedAtStart,order,events,end:events.length?events[events.length-1].date:start};
 }
 function nextFirst(){ const t=new Date(); return iso(new Date(t.getFullYear(),t.getMonth()+1,1)); }
 let planCache={key:"",val:null};
@@ -248,17 +287,12 @@ function debtPlan(force){
   const dp=planSettings(); if(!dp||(!dp.on&&!force)) return null;
   const f=debtFacts(); if(!f.total) return null;
   const start=dp.start||nextFirst();
-  const key=JSON.stringify([f.list.map(d=>[d.id,d.name,+d.balance,+d.apr,+d.minimum]),doc.payoffMonths,start,dp.replace]);
+  const key=JSON.stringify([f.list.map(d=>[d.id,d.name,+d.balance,+d.apr,+d.minimum]),doc.loans,doc.payoffMonths,start,dp.replace]);
   if(planCache.key!==key){
-    const pay=Math.ceil(requiredMonthly(f.list,doc.payoffMonths)*100-1e-6)/100;   // whole cents, rounded up so it still finishes on time
-    const sch=payoffSchedule(f.list,pay,doc.payoffMonths+3);
-    let val=null;
-    if(sch&&sch.length){
-      const a=parseD(start), day=a.getDate();
-      const dates=sch.map((_,i)=>{ const y=a.getFullYear(), m=a.getMonth()+i, dim=new Date(y,m+1,0).getDate(); return new Date(y,m,Math.min(day,dim)); });
-      val={pay,schedule:sch,dates,start:a,end:dates[dates.length-1],replace:dp.replace!==false};
-    }
-    planCache={key,val};
+    const a=parseD(start);
+    const pay=Math.ceil(requiredMonthly(f.list,doc.payoffMonths,a)*100-1e-6)/100;   // whole cents, rounded up so it still finishes on time
+    const run=payoffSim(f.list,pay,a,doc.payoffMonths+3);
+    planCache={key,val:run&&run.events.length?{pay,events:run.events,months:run.months,start:a,end:run.end,replace:dp.replace!==false}:null};
   }
   return planCache.val;
 }
@@ -283,7 +317,7 @@ const invName=a=>a?((a.name||"").trim()||aType(a.type)[1]):"Investments";
 function afterDebt(plan){
   plan=plan||debtPlan(); if(!plan||!doc.wealth||!investSettings().after) return null;
   const tg=investTarget();
-  return{pay:plan.pay,from:planMonth(plan,plan.schedule.length),target:tg,label:`To ${invName(tg)}`};
+  return{pay:plan.pay,from:planMonth(plan,plan.months),target:tg,label:`To ${invName(tg)}`};
 }
 
 /* ============================================================
@@ -382,28 +416,11 @@ function project(sc,opt){
   sc.outflow.forEach(it=>{ if(pausedByPlan(it,plan)) return;   // the plan already pays these debts
     const k=flow(it,"out",A); if(k)
     occurrences(it,from,to).forEach(d=>push(d,it.name||"Bill",k*(+it.amount||0),null,it.cat,it.freq)); });
-  if(plan){
-    /* A loan or card set up under "Loans and cards" keeps its real payments on their real dates while
-       the plan runs; the plan adds only the extra above that loan's own payment, on the plan date. */
-    const lastMonth=new Map();
-    plan.schedule.forEach((pays,i)=>pays.forEach(x=>lastMonth.set(x.id,i)));
-    plan.schedule.forEach((pays,i)=>{
-      const d=plan.dates[i], next=i+1<plan.dates.length?plan.dates[i+1]:planMonth(plan,i+1);
-      pays.forEach(x=>{
-        const L=(doc.loans||[]).find(l=>l.id===x.id);
-        if(!L){ if(d>=from&&d<=to) push(d,x.name,-x.amt,null,"debt","plan"); return; }
-        const minM=+x.min||0, own=Math.min(x.amt,minM), extra=r2(x.amt-own), fin=lastMonth.get(x.id)===i;
-        let left=fin?own:Infinity;                          // the month it clears: only what's left
-        amortize(L).rows.forEach(rw=>{ if(rw.date<d||rw.date>=next||left<=0.005) return;
-          const a=r2(Math.min(rw.pay,left)); left-=a;
-          if(rw.date>=from&&rw.date<=to) push(rw.date,loanLabel(L),-a,null,"debt",L.kind==="card"?"card":"loan"); });
-        if(extra>0.005&&d>=from&&d<=to) push(d,`${loanLabel(L)} (extra)`,-extra,null,"debt","plan");
-      });
-    });
-  }
+  if(plan) plan.events.forEach(e=>{ if(e.date<from||e.date>to) return;
+    push(e.date,e.extra&&e.loan?`${e.name} (extra)`:e.name,-e.amt,null,"debt",e.loan&&!e.extra?(e.kind==="card"?"card":"loan"):"plan"); });
   /* once the plan has cleared every debt, the same payment keeps going out, into investing */
   const aft=plan?afterDebt(plan):null;
-  if(aft) for(let i=plan.schedule.length;i<plan.schedule.length+1200;i++){
+  if(aft) for(let i=plan.months;i<plan.months+1200;i++){
     const d=planMonth(plan,i); if(d>to) break; if(d>=from) push(d,aft.label,-aft.pay,null,"save","invest");
   }
   const planAt=planRuns?debtPlan(opt.plan==="force"):null;
@@ -1045,7 +1062,9 @@ function allowance(){
   p.series.forEach(x=>{ if(x.date<=t0||x.date>end) return;
     if(x.bal<low.bal) low={bal:x.bal,date:x.date};
     if(!pay&&x.items.some(i=>i.amt>0&&!i.oid)) pay=x.date; });
-  const n=Math.max(1,Math.ceil(dayGap(per.start,pay||end)/per.len));
+  // what's spare is spread evenly over the periods up to your lowest point: money spent in any of them
+  // comes off that low, so splitting it any shorter would leave later weeks with nothing
+  const n=Math.max(1,Math.ceil((dayGap(per.start,low.date)+1)/per.len));
   const spare=low.bal-(+b.buffer||0);
   const total=Math.max(0,Math.floor(spare/n));
   return{per,spends,spent,total,left:total-spent,daysLeft:dayGap(t,per.end)+1,low,spare,n,pay};
@@ -1220,7 +1239,7 @@ function renderSpend(){
   bar.firstElementChild.style.width=pct+"%"; bar.classList.toggle("over",a.left<0); bar.classList.toggle("near",a.left>=0&&pct>=80);
   bar.setAttribute("aria-valuenow",String(Math.round(pct)));
   const buf=b.buffer?`, less your ${money(b.buffer)} buffer`:"";
-  const split=a.n>1?`, shared over the ${plural(a.n,wk?"week":"two-week period")} until ${a.pay?`your next pay on ${dLabel(a.pay)}`:"the end of the forecast"}`:"";
+  const split=a.n>1?`, shared evenly over the ${plural(a.n,wk?"week":"two-week period")} until then`:"";
   $("spNote").innerHTML=!has?"Add your income and bills below and Waterline works out how much you can spend each week, on top of the bills, without dipping below your buffer."
     :a.spare<=0?`<b>Nothing spare right now.</b> Your forecast drops to ${money(a.low.bal)} on ${dLabel(a.low.date)}, which is ${b.buffer?`below your ${money(b.buffer)} buffer`:"as low as it can go"}. Anything you log still comes off the forecast.`
     :`This is on top of the bills in your plan. Your balance's lowest point from today is ${money(a.low.bal)} on ${dLabel(a.low.date)}${buf}${split}. Unspent money carries forward.`;
@@ -1658,39 +1677,17 @@ function renderWhatIf(){
 /* ============================================================
    10. DEBT
    ============================================================ */
-function runPayoff(debts,pay,cap){
-  cap=cap||600;
-  const list=debts.map(d=>({id:d.id,name:d.name,bal:+d.balance||0,r:(+d.apr||0)/100/12,min:+d.minimum||0,cleared:false}))
-                  .filter(d=>d.bal>0.005);
-  if(!list.length) return{months:0,paid:0,interest:0,order:[]};
-  list.sort((a,b)=>b.r-a.r);
-  const start=list.reduce((s,d)=>s+d.bal,0);
-  const totalMin=list.reduce((s,d)=>s+d.min,0);
-  if(pay<totalMin-0.005) return null;
-  let m=0,paid=0; const order=[];
-  while(m<cap){
-    list.forEach(d=>{ if(d.bal>0) d.bal*=(1+d.r); });
-    let pool=pay;
-    list.forEach(d=>{ if(d.bal<=0) return;
-      const q=Math.min(d.min,d.bal,pool); d.bal-=q; pool-=q; paid+=q; });
-    for(let i=0;i<list.length&&pool>0.005;i++){
-      if(list[i].bal<=0) continue;
-      const q=Math.min(pool,list[i].bal); list[i].bal-=q; pool-=q; paid+=q;
-    }
-    m++;
-    list.forEach(d=>{ if(d.bal<=0.005&&!d.cleared){ d.cleared=true; order.push({id:d.id,name:d.name,month:m}); } });
-    if(list.every(d=>d.bal<=0.005)) return{months:m,paid,interest:paid-start,order};
-  }
-  return null;
-}
-function requiredMonthly(debts,target){
+/* The Debt page's figures: months to clear, interest and the order debts fall, from the same engine as the plan. */
+const planStart=()=>parseD((doc.debtPlan&&doc.debtPlan.start)||nextFirst());
+function runPayoff(debts,pay,cap){ const r=payoffSim(debts,pay,planStart(),cap||600); return r&&{months:r.months,paid:r.paid,interest:r.interest,order:r.order}; }
+/* the smallest monthly budget that clears everything within `target` months (to the cent) */
+function requiredMonthly(debts,target,start){
   const total=debts.reduce((s,d)=>s+(+d.balance||0),0);
   if(total<=0) return 0;
+  start=start||planStart();
   let lo=0,hi=total*1.6+500;
-  for(let i=0;i<64;i++){
-    const mid=(lo+hi)/2, r=runPayoff(debts,mid,target+1);
-    if(r&&r.months<=target) hi=mid; else lo=mid;
-  }
+  while(hi-lo>0.005){ const mid=(lo+hi)/2, r=payoffSim(debts,mid,start,target+1);
+    if(r&&r.months<=target) hi=mid; else lo=mid; }
   return hi;
 }
 function debtFacts(){
@@ -1813,7 +1810,14 @@ function renderPlanCard(){
   const withP=project(state,{plan:"force"}), without=project(state,{plan:"none"});
   const diff=withP.low.bal-without.low.bal;
   const end=pv.end.toLocaleDateString("en-CA",{month:"long",year:"numeric"});
-  const extra=pv.pay-(dp.replace?billsMo:0);
+  // what you pay toward debt today: the Debt payment bills the plan pauses, plus loans already in the forecast
+  const loansNow=f.list.filter(d=>d.loan&&((doc.loans||[]).find(L=>L.id===d.id)||{}).fc).reduce((a,d)=>a+(+d.minimum||0),0);
+  const nowMo=(dp.replace?billsMo:0)+loansNow, extra=pv.pay-nowMo;
+  // where each month's payment goes: loans' own payments, the list's minimums, and the rest to the highest rate
+  const loanPart=f.list.filter(d=>d.loan).reduce((a,d)=>a+(+d.minimum||0),0), minPart=f.list.filter(d=>!d.loan).reduce((a,d)=>a+(+d.minimum||0),0);
+  const top=[...f.list].sort((a,b)=>(+b.apr||0)-(+a.apr||0))[0], rest=Math.max(0,pv.pay-loanPart-minPart);
+  const split=[loanPart>0.005?`${money2(loanPart)} for your loans' own payments`:"",minPart>0.005?`${money2(minPart)} in minimums`:"",
+    rest>0.005?`${money2(rest)} extra to ${esc(top.name||"the highest rate")} (${(+top.apr||0).toFixed(2)}%), then the next highest as each clears`:""].filter(Boolean);
   let verdict;
   if(withP.low.bal<0&&without.low.bal>=0) verdict=`<div class="note bad"><b>Paying at this pace takes you below zero on ${dLong(withP.firstUnder||withP.low.date)}</b>, down to ${money2(withP.low.bal)}. Try a longer finish line, or start the plan a little later.</div>`;
   else if(withP.low.bal<0) verdict=`<div class="note warn">You already go below zero without the plan; with it, the lowest point is <b>${money2(withP.low.bal)}</b> (${diff>=0?"no worse":money2(-diff)+" lower"}).</div>`;
@@ -1821,17 +1825,18 @@ function renderPlanCard(){
   box.innerHTML=`
     <div class="planstats">
       <div><span class="caplabel">Paid to debts each month</span><b>${money2(pv.pay)}</b>
-        <small>${dp.replace&&billsMo?`instead of ${money2(billsMo)} in Debt payment bills · ${extra>=0?"+":"−"}${money2(Math.abs(extra))}`:"on top of your other bills"}</small></div>
+        <small>${nowMo>0.005?`instead of ${money2(nowMo)} you pay now · ${extra>=0?"+":"−"}${money2(Math.abs(extra))} a month`:"on top of your other bills"}</small></div>
       <div><span class="caplabel">Lowest balance (next ${hShort(horizonM)})</span><b class="${withP.low.bal<0?"neg":""}">${money2(withP.low.bal)}</b>
         <small>without the plan: ${money2(without.low.bal)}</small></div>
-      <div><span class="caplabel">Debt-free</span><b>${end}</b><small>${pv.schedule.length} monthly payments</small></div>
+      <div><span class="caplabel">Debt-free</span><b>${end}</b><small>${plural(pv.months,"monthly payment")}</small></div>
     </div>
+    <p class="plansplit"><b>Each month:</b> ${split.join(" + ")}.</p>
     ${verdict}
     <div class="planopts">
       <label>First payment <input type="date" id="planStart" value="${esc(dp.start||iso(pv.start))}"></label>
       <label class="chk"><input type="checkbox" id="planReplace" ${dp.replace?"checked":""}>
         <span>Pause my <b>Debt payment</b> bills while the plan runs${debtBills.length?` <small>(${esc(debtBills.map(it=>it.name||"unnamed").join(", "))} · ${money2(billsMo)}/mo)</small>`:` <small>(you have none)</small>`}</span></label>
-      ${(doc.loans||[]).some(L=>L.fc)?`<span class="tiny" style="flex-basis:100%">Your loans and cards keep their own payment dates while the plan runs; any extra the plan adds lands on the plan date.</span>`:""}
+      ${(doc.loans||[]).length?`<span class="tiny" style="flex-basis:100%">Loans and cards keep their own payment dates; the extra lands on the first-payment date each month.</span>`:""}
     </div>
     <div class="planfoot">${dp.on?`<a class="btn fill sm" href="#/forecast">See it on the Forecast</a>`:`<button class="btn fill sm" id="planOnBtn">Add it to the forecast</button>`}
       <span class="tiny">Changing the finish line above changes the plan everywhere.</span></div>`;
@@ -3852,6 +3857,7 @@ $("addOff").addEventListener("keydown",e=>{
 
 /* read-only hook for automated tests */
 window.__waterline={get doc(){return doc}, project:(o)=>project(state,o), debtPlan, debtFacts, runPayoff, iso, parseD,
+  engine:{occurrences,monthly,amortize:L=>amortizeRaw(L),loanLeft,loanDate,payoffSim,requiredMonthly,allowance,spendPeriod,budgetTotals,afterDebt,investRun,wProject,planMonth,projectTo,get state(){return state},setHorizon},
   showDay:k=>{ selDay=k; const d=parseD(k); calMonth=new Date(d.getFullYear(),d.getMonth(),1); renderForecast(); }};
 
 /* ============================================================

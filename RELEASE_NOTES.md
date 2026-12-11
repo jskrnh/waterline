@@ -9,6 +9,33 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.13.0 — 11 December 2026
+
+**Every calculation re-checked, and the debt plan rebuilt on one simpler engine.**
+
+Checked against an independent calculation: recurring payments (240 cases across every frequency, month-end
+dates and end dates), monthly totals, 192 loan and card schedules, the payoff order, the monthly payment
+needed for each finish line, the forecast's balances and lowest point, and the spending money amount.
+They all match, except for the issues fixed below.
+
+- **Debt plan with loans no longer overpays.** The plan used to run a monthly estimate beside the loans'
+  real bi-weekly schedules, so after a loan was really paid off the forecast kept paying it (in testing,
+  about $558 too much on one loan). The plan now follows the real calendar: each loan's own payments on
+  their dates, card and debt minimums on the plan date, and the rest to the highest-rate debt. Interest
+  is counted by the day, so each loan stops within a few cents of zero.
+- **One engine for the Debt page and the forecast.** "The order they fall", total interest, the payment
+  needed for your finish line and the plan in your forecast now come from the same calculation, so they
+  always agree.
+- **Spending money is spread evenly until your lowest point,** not just until your next pay. Before, if the
+  low came after payday, the whole amount was offered in one week and the following weeks got nothing.
+  Spending the amount every week now keeps you at or above your buffer.
+- **Clearer plan card.** A new line says where each month's payment goes, for example "$822.28 for your
+  loans' own payments + $175.00 in minimums + $48.72 extra to Easy financial". The comparison above it is
+  now against everything you pay toward debt today, including loans already in your forecast.
+- Importing a bank statement: a monthly bill on the 31st now repeats on the last day of shorter months
+  (Feb 28), not the 3rd of the next month.
+- Offline cache refreshed (v42).
+
 ## 3.12.1 — 10 December 2026
 
 **The Debt page leads with the payoff order, and the debt lists fold away.**
