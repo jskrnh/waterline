@@ -9,6 +9,18 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.11.1 — 10 December 2026
+
+**More room on phones.**
+
+- The week list under the Today band now uses the band's full width on phones, so names and amounts no
+  longer run into each other.
+- Each day in the list reads in two lines: the day and the balance on top, what it is and the amount
+  underneath. Item names show in full instead of being cut off ("Groceries", not "Groce...").
+- The seven-day strip's amounts are slightly smaller with more space around them, so they don't touch the
+  edges of their boxes, down to 360px-wide screens.
+- Offline cache refreshed (v38).
+
 ## 3.11.0 — 10 December 2026
 
 **A new look built around a money forecast: the Today card now works like a weather forecast for your balance.**

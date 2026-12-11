@@ -1713,6 +1713,25 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
   .invrow{grid-template-columns:20px minmax(0,1fr) auto;padding:10px 20px}
   .invrow .tg{grid-column:2/-1;text-align:left;margin-top:-6px}
 }
+
+/* ---- phones: give the band and its week list room to breathe (3.11.1) ---- */
+@media(max-width:560px){
+  .todaycard .body{padding:16px 12px 14px}
+  .todaycard>header{padding:16px 14px 14px}
+  .todaycard .tdtop,.todaycard .wxcond{padding:0 4px}
+  .wxstrip{gap:3px;margin-top:16px}
+  .wxstrip li{padding:9px 0 8px;border-radius:8px}
+  .wxstrip .wd{font-size:.6875rem} .wxstrip .dn{font-size:.6875rem;margin-bottom:4px}
+  .wxstrip .lo{font-size:.8125rem;letter-spacing:-.03em} .wxstrip .mv{font-size:.625rem;letter-spacing:-.02em}
+  .todaycard #tdWeek{margin:14px 0 0;padding:8px 12px 10px;border-radius:10px}
+  /* week rows: day + balance on top, what it is + amount underneath */
+  .tdrow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"d b" "n a";gap:2px 12px;padding:10px 0}
+  .tdlist .td{grid-area:d;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .tdlist .tn{grid-area:n} .tdlist .tb{grid-area:b;font-size:15px} .tdlist .ta{grid-area:a;font-size:13.5px;flex-direction:row;gap:6px}
+  .tdline{gap:8px}
+  .tdx{margin:0 0 10px 0;padding:4px 0 4px 10px}
+  .tdx li{grid-template-columns:minmax(0,1fr) auto 76px;gap:8px;font-size:13px}
+}
 </style>
 </head>
 <body>
