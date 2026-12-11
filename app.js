@@ -1831,7 +1831,7 @@ function renderPlanCard(){
       <label>First payment <input type="date" id="planStart" value="${esc(dp.start||iso(pv.start))}"></label>
       <label class="chk"><input type="checkbox" id="planReplace" ${dp.replace?"checked":""}>
         <span>Pause my <b>Debt payment</b> bills while the plan runs${debtBills.length?` <small>(${esc(debtBills.map(it=>it.name||"unnamed").join(", "))} · ${money2(billsMo)}/mo)</small>`:` <small>(you have none)</small>`}</span></label>
-      ${(doc.loans||[]).some(L=>L.fc)?`<span class="tiny" style="flex-basis:100%">Your loan and card schedules pause while the plan runs, because the plan pays those debts.</span>`:""}
+      ${(doc.loans||[]).some(L=>L.fc)?`<span class="tiny" style="flex-basis:100%">Your loans and cards keep their own payment dates while the plan runs; any extra the plan adds lands on the plan date.</span>`:""}
     </div>
     <div class="planfoot">${dp.on?`<a class="btn fill sm" href="#/forecast">See it on the Forecast</a>`:`<button class="btn fill sm" id="planOnBtn">Add it to the forecast</button>`}
       <span class="tiny">Changing the finish line above changes the plan everywhere.</span></div>`;
@@ -1866,7 +1866,31 @@ function renderDebtExBanner(){
     <span class="exbtns"><button class="btn fill" data-add="debt">Add my first debt</button><button class="btn ghost" id="exHide">Hide examples</button></span></div>`;
 }
 function renderDebt(){ paintDebtMode(); if(debtMode==="invest"){ safely(renderInvest); return; }
-  renderDebtExBanner(); withExamples(()=>{ renderDebtRows(); safely(renderLoans); renderDebtFigures(); safely(renderPlanCard); }); }
+  renderDebtExBanner(); withExamples(()=>{ renderDebtRows(); safely(renderLoans); renderDebtFigures(); safely(renderPlanCard); });
+  safely(paintFolds); }
+/* What you owe, and Loans and cards, fold shut to their header and total. Each device remembers;
+   a section with nothing in it yet stays open so its Add buttons show. */
+const foldKey=id=>"waterline:fold:"+id;
+function foldState(card){
+  let v=null; try{ v=localStorage.getItem(foldKey(card.id)); }catch(e){}
+  if(v!==null) return v==="1";
+  return card.id==="oweCard"?!!(doc.debts||[]).length:!!(doc.loans||[]).length;
+}
+function paintFolds(){
+  document.querySelectorAll("#debtMode .foldcard").forEach(c=>{
+    const f=foldState(c); c.classList.toggle("folded",f);
+    const b=c.querySelector("[data-cfold]"); if(b){ b.setAttribute("aria-expanded",String(!f)); b.setAttribute("aria-label",f?"Open this section":"Fold this section"); }
+  });
+}
+$("debtMode").addEventListener("click",e=>{
+  const c=e.target.closest(".foldcard"); if(!c) return;
+  const btn=e.target.closest("[data-cfold]"), hdr=e.target.closest(".foldcard>header");
+  if(!btn&&!(hdr&&c.classList.contains("folded"))) return;
+  if(hdr&&!btn&&e.target.closest("a,input,select,button")) return;
+  const f=!c.classList.contains("folded");
+  try{ localStorage.setItem(foldKey(c.id),f?"1":"0"); }catch(err){}
+  paintFolds();
+});
 
 /* ============================================================
    10d. DEBT / INVEST switch on the Debt page

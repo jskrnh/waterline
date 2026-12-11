@@ -9,6 +9,18 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.12.1 — 10 December 2026
+
+**The Debt page leads with the payoff order, and the debt lists fold away.**
+
+- **"The order they fall" is first,** right under the totals: when each debt is cleared, in order. It's open
+  on phones too (tap Hide to tuck it away).
+- **"What you owe" and "Loans and cards" fold shut** to their header and total. Tap the header or the arrow to
+  open one. Each device remembers what you left open; a section with nothing in it stays open so you can add
+  to it.
+- The debt plan card's note now says loans and cards keep their own payment dates while the plan runs.
+- Offline cache refreshed (v41).
+
 ## 3.12.0 — 10 December 2026
 
 **A shorter Debt page: loans and cards fold up, and the payoff summary comes first.**

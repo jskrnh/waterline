@@ -1754,6 +1754,16 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
   .lnrow .lnfull{padding:14px 16px 12px}
   .lnmini .lmn small{white-space:normal}
 }
+
+/* ---- Debt sections fold shut (3.12.1) ---- */
+.cfold{flex:none;width:32px;height:32px;margin-left:8px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--ink-soft);
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;align-self:center}
+.cfold svg{transition:transform .2s var(--ease-out)}
+.foldcard.folded .cfold svg{transform:rotate(180deg)}
+.foldcard.folded>:not(header){display:none!important}
+.foldcard.folded>header{border-bottom:0;cursor:pointer}
+@media (hover:hover) and (pointer:fine){.cfold:hover{background:var(--paper)}}
+@media(max-width:560px){ .foldcard>header .cfold{grid-column:2;grid-row:1} }
 </style>
 </head>
 <body>
@@ -2330,6 +2340,15 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
       <div id="debtEx" hidden></div>
       <div class="grid g3" id="debtStats"></div>
 
+      <div class="card" id="orderCard">
+        <header><h2 class="h3">The order they fall</h2><span class="sub">at the payment you pick in Clear it by</span>
+          <button class="foldbtn" aria-expanded="true" aria-controls="orderFold">Hide</button></header>
+        <div class="scroller fold open" id="orderFold" tabindex="0" role="region" aria-label="The order they fall">
+          <table><thead><tr><th>Cleared</th><th>Debt</th><th class="r">Rate</th><th class="r">Balance now</th></tr></thead>
+            <tbody id="orderBody"></tbody></table>
+        </div>
+      </div>
+
       <div class="card">
         <header><h2 class="h3">Clear it by</h2><span class="sub">pick a finish line and see the payment it takes</span></header>
         <div class="planner">
@@ -2360,27 +2379,19 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
         <div class="body" id="planBody"></div>
       </div>
 
-      <div class="card">
-        <header><h2 class="h3">What you owe</h2><span class="sub">highest rate first — that is the one to attack</span><span class="fig" id="debtTot"></span></header>
+      <div class="card foldcard" id="oweCard">
+        <header><h2 class="h3">What you owe</h2><span class="sub">highest rate first — that is the one to attack</span><span class="fig" id="debtTot"></span><button type="button" class="cfold" data-cfold aria-expanded="true" aria-label="Fold this section"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 7.5 6 4.5 9 7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></header>
         <div class="rowhead drow"><span>Debt</span><span>Balance</span><span>Rate %</span><span>Minimum</span><span>Costs you</span><span></span></div>
         <div id="debtList"></div>
         <button class="addrow" data-add="debt">Add a debt</button>
       </div>
 
-      <div class="card" id="loanCard">
-        <header><h2 class="h3">Loans and cards</h2><span class="sub">enter the terms and get the full payment schedule</span><span class="fig" id="loanTot"></span></header>
+      <div class="card foldcard" id="loanCard">
+        <header><h2 class="h3">Loans and cards</h2><span class="sub">enter the terms and get the full payment schedule</span><span class="fig" id="loanTot"></span><button type="button" class="cfold" data-cfold aria-expanded="true" aria-label="Fold this section"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 7.5 6 4.5 9 7.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></header>
         <div id="loanList"></div>
         <div class="lnadd"><button class="addrow" data-ladd="loan">Add a loan</button><button class="addrow" data-ladd="card">Add a credit card</button></div>
       </div>
 
-      <div class="card">
-        <header><h2 class="h3">The order they fall</h2><span class="sub">at the payment above</span>
-          <button class="foldbtn" aria-expanded="false" aria-controls="orderFold">Show</button></header>
-        <div class="scroller fold" id="orderFold" tabindex="0" role="region" aria-label="The order they fall">
-          <table><thead><tr><th>Cleared</th><th>Debt</th><th class="r">Rate</th><th class="r">Balance now</th></tr></thead>
-            <tbody id="orderBody"></tbody></table>
-        </div>
-      </div>
     </div>
   </div>
 </section>
