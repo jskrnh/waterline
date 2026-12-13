@@ -46,6 +46,43 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 const id=()=>Math.random().toString(36).slice(2,9);
 const $=s=>document.getElementById(s);
 function safely(fn){ try{ fn(); }catch(err){ console.error("Waterline:",err); } }
+/* ---- High-craft transitions (3.14.0), adapted from Transitions.dev ---- */
+const cssMs=(name,fb)=>{ const v=parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)); return Number.isFinite(v)?v:fb; };
+/* Transitions.dev — Number pop-in. A changed value re-enters digit by digit; the first paint and an unchanged value don't move. */
+function popNumber(el,text){
+  if(!el) return;
+  if(el.dataset.val===text) return;
+  const first=el.dataset.val===undefined; el.dataset.val=text;
+  el.classList.add("t-digit-group"); el.classList.remove("is-animating");
+  el.setAttribute("aria-label",text);
+  const chars=[...text];
+  el.replaceChildren(...chars.map((ch,i)=>{ const sp=document.createElement("span"); sp.className="t-digit"; sp.textContent=ch; sp.setAttribute("aria-hidden","true");
+    if(i===chars.length-2) sp.dataset.stagger="1"; else if(i===chars.length-1) sp.dataset.stagger="2"; return sp; }));
+  if(first||!el.offsetParent) return;
+  void el.offsetWidth; el.classList.add("is-animating");
+}
+/* Transitions.dev — Text states swap: the old label exits up with blur, the new one enters from below. */
+function swapText(el,next){
+  if(!el) return;
+  const target=el._swapTo!=null?el._swapTo:el.textContent;
+  if(target===next) return;
+  clearTimeout(el._swapT);
+  if(!el.offsetParent){ el.textContent=next; el._swapTo=null; el.classList.remove("is-exit","is-enter-start"); return; }
+  el._swapTo=next; el.classList.add("is-exit");
+  el._swapT=setTimeout(()=>{ el.textContent=el._swapTo; el._swapTo=null; el.classList.remove("is-exit"); el.classList.add("is-enter-start");
+    void el.offsetHeight; el.classList.remove("is-enter-start"); },cssMs("--text-swap-dur",150));
+}
+/* Transitions.dev — Error state shake: shake a field, tint its border, and let the tint fade after a few seconds. */
+function shakeField(input){
+  if(!input) return;
+  input.classList.add("t-input","is-error"); input.classList.remove("is-shaking"); void input.offsetWidth; input.classList.add("is-shaking");
+  const shakeMs=cssMs("--shake-dur-a",80)*2+cssMs("--shake-dur-b",60)*2;
+  setTimeout(()=>input.classList.remove("is-shaking"),shakeMs+20);
+  clearTimeout(input._revertT);
+  input._revertT=setTimeout(()=>input.classList.remove("is-error"),shakeMs+cssMs("--revert-hold",3000));
+  if(!input._clears){ input._clears=true; input.addEventListener("input",()=>{ clearTimeout(input._revertT); input.classList.remove("is-error"); }); }
+  input.focus({preventScroll:true});
+}
 
 let doc=null, state=null, horizon=180, horizonM=6, ledgerRows=40, route="overview", ledgerView="cal", calMonth=null;
 
@@ -1114,10 +1151,10 @@ function renderToday(){
     if(+x.date===+t) todayBal=bal; });
   if(t<from) todayBal=null;
   const big=$("tdBal");
-  big.textContent=todayBal===null?"—":money2(todayBal); big.classList.toggle("neg",todayBal!==null&&todayBal<0);
+  popNumber(big,todayBal===null?"—":money2(todayBal)); big.classList.toggle("neg",todayBal!==null&&todayBal<0);
   $("tdSub").hidden=todayBal!==null; $("tdSub").textContent=todayBal===null?`Your plan starts on ${dLabel(from)}.`:"";
   $("tdWeek").hidden=!tdShow; $("tdFold").setAttribute("aria-expanded",String(tdShow));
-  $("tdFoldTxt").textContent=tdShow?"Hide this week":`Next 7 days${tout?` · −${money(tout)} out`:tin?` · +${money(tin)} in`:""}`;
+  swapText($("tdFoldTxt"),tdShow?"Hide this week":`Next 7 days${tout?` · −${money(tout)} out`:tin?` · +${money(tin)} in`:""}`);
   const day=d=>+d===+t?"Today":+d===+addDays(t,1)?"Tomorrow":d.toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",year:d.getFullYear()!==t.getFullYear()?"numeric":undefined});
   const byDay=new Map(); rowsOut.forEach(r=>{ const k=+r.d; if(!byDay.has(k)) byDay.set(k,[]); byDay.get(k).push(r); });
   let run=startBal; const days=[];
@@ -1132,9 +1169,9 @@ function renderToday(){
   const both=(full,sh)=>`<i class="cfull">${full}</i><i class="cshort">${sh}</i>`;
   const balCls=v=>v===null?"":v<0?"neg":v<buf?"low":"";
   const detail=x=>`<ul class="tdx">${x.rs.map(r=>`<li><span>${esc(r.i.name)}</span><span class="${r.i.amt>0?"pos":""}">${r.i.amt>0?"+":"−"}${money2(Math.abs(r.i.amt))}</span><b class="${balCls(r.bal)}">${money2(r.bal)}</b></li>`).join("")}</ul>`;
-  const form=x=>tdAdd===iso(x.d)?`<form class="tdform" data-tdform="${iso(x.d)}" autocomplete="off">
+  const form=x=>tdAdd===iso(x.d)?`<form class="tdform" data-tdform="${iso(x.d)}" autocomplete="off" novalidate>
       <span class="tiny">Add spending on ${esc(day(x.d))}</span>
-      <input name="amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount" aria-label="Amount" required>
+      <input name="amt" class="t-input" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount" aria-label="Amount" required>
       <input name="nm" type="text" maxlength="80" placeholder="What for (optional)" aria-label="What it was for">
       <button class="btn fill sm" type="submit">Add</button><button class="linkbtn" type="button" data-tdcancel>Cancel</button></form>`:"";
   const addBtn=x=>`<button class="tdadd" type="button" data-tdadd="${iso(x.d)}" aria-label="Add spending on ${esc(day(x.d))}" title="Add spending"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
@@ -1207,11 +1244,12 @@ $("todayCard").addEventListener("click",e=>{
 });
 $("todayCard").addEventListener("submit",e=>{
   const f=e.target.closest("[data-tdform]"); if(!f) return; e.preventDefault();
-  const amt=Math.round(Math.abs(+f.elements.amt.value||0)*100)/100; if(!amt){ f.elements.amt.focus(); return; }
+  const amt=Math.round(Math.abs(+f.elements.amt.value||0)*100)/100; if(!amt){ shakeField(f.elements.amt); return; }
   const date=f.dataset.tdform;
   if(state.start&&date<state.start){ flag("That's before your starting balance date",2200); return; }
-  doc.spends.push({id:id(),date,amount:amt,name:f.elements.nm.value.trim().slice(0,80)});
-  tdAdd=""; tdOpen.add(date); spendChanged(); safely(renderToday); flag(`Logged ${money2(amt)}`,1400);
+  const sp={id:id(),date,amount:amt,name:f.elements.nm.value.trim().slice(0,80)}; doc.spends.push(sp);
+  tdAdd=""; tdOpen.add(date); spendChanged(); safely(renderToday);
+  loggedToast(sp,()=>{ spendChanged(); safely(renderToday); });
 });
 let spendMore=false;
 function spendRow(x){
@@ -1231,7 +1269,7 @@ function renderSpend(){
   const a=allowance(), per=a.per;
   $("spRange").textContent=`${dLabel(per.start)} – ${dLabel(per.end)}`;
   $("spKicker").textContent=!has?"Spending money":a.left<0?(wk?"Over this week by":"Over these two weeks by"):(wk?"Left to spend this week":"Left to spend these two weeks");
-  const big=$("spLeft"); big.textContent=has?money(Math.abs(a.left)):"—"; big.classList.toggle("neg",has&&a.left<0);
+  const big=$("spLeft"); popNumber(big,has?money(Math.abs(a.left)):"—"); big.classList.toggle("neg",has&&a.left<0);
   const perDay=a.left>0&&a.daysLeft>1?` · about ${money(a.left/a.daysLeft)} a day for ${plural(a.daysLeft,"day")}`:"";
   $("spSub").textContent=!has?"":`${money(a.spent)} spent of ${money(a.total)}${perDay}`;
   const bar=$("spBar"); bar.hidden=!has||!a.total&&!a.spent;
@@ -1267,11 +1305,12 @@ $("spStart").addEventListener("change",e=>{ if(!/^\d{4}-\d{2}-\d{2}$/.test(e.tar
 $("spLog").addEventListener("submit",e=>{
   e.preventDefault();
   const amt=Math.round(Math.abs(+$("spAmt").value||0)*100)/100;
-  if(!amt){ $("spAmt").focus(); flag("Enter an amount",1400); return; }
+  if(!amt){ shakeField($("spAmt")); flag("Enter an amount",1400); return; }
   const date=/^\d{4}-\d{2}-\d{2}$/.test($("spDate").value)?$("spDate").value:iso(today0());
-  doc.spends.push({id:id(),date,amount:amt,name:$("spName").value.trim().slice(0,80)});
+  const sp={id:id(),date,amount:amt,name:$("spName").value.trim().slice(0,80)}; doc.spends.push(sp);
   $("spAmt").value=""; $("spName").value=""; $("spDate").value=iso(today0());
-  spendChanged(); flag(`Logged ${money2(amt)}`,1400); $("spAmt").focus({preventScroll:true});
+  spendChanged(); $("spAmt").focus({preventScroll:true});
+  loggedToast(sp,()=>spendChanged());
 });
 /* Everything on Overview that is worked out from the rows: tiles, pie, the month in one line. */
 function budgetFigures(){
@@ -1446,9 +1485,9 @@ function updateVerdict(p){
 /* Forecast list: one row per day that has money moving, totals combined, tap or Expand all for each
    payment with the balance after it, and + to log spending on that day */
 const fcOpen=new Set(); let fcAdd="", fcFocus=false;
-const fcForm=k=>`<form class="tdform" data-fcform="${k}" autocomplete="off">
+const fcForm=k=>`<form class="tdform" data-fcform="${k}" autocomplete="off" novalidate>
     <span class="tiny">Log spending on ${dLabel(parseD(k))}</span>
-    <input name="amt" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount" aria-label="Amount" required>
+    <input name="amt" class="t-input" type="number" step="0.01" min="0" inputmode="decimal" placeholder="Amount" aria-label="Amount" required>
     <input name="nm" type="text" maxlength="80" placeholder="What for (optional)" aria-label="What it was for">
     <button class="btn fill sm" type="submit">Add</button><button class="linkbtn" type="button" data-fccancel>Cancel</button></form>`;
 function ledger(p){
@@ -1499,11 +1538,12 @@ document.addEventListener("click",e=>{
 });
 document.addEventListener("submit",e=>{
   const f=e.target.closest("[data-fcform]"); if(!f) return; e.preventDefault();
-  const amt=Math.round(Math.abs(+f.elements.amt.value||0)*100)/100; if(!amt){ f.elements.amt.focus(); return; }
+  const amt=Math.round(Math.abs(+f.elements.amt.value||0)*100)/100; if(!amt){ shakeField(f.elements.amt); return; }
   const date=f.dataset.fcform;
   if(state.start&&date<state.start){ flag("That's before your starting balance date",2200); return; }
-  doc.spends.push({id:id(),date,amount:amt,name:f.elements.nm.value.trim().slice(0,80)});
-  fcAdd=""; fcOpen.add(date); renderForecast(); save(); flag(`Logged ${money2(amt)}`,1400);
+  const sp={id:id(),date,amount:amt,name:f.elements.nm.value.trim().slice(0,80)}; doc.spends.push(sp);
+  fcAdd=""; fcOpen.add(date); renderForecast(); save();
+  loggedToast(sp,()=>renderForecast());
 });
 /* the length slider: redraw as it moves, remember it when let go */
 let hRaf=0;
@@ -2957,7 +2997,9 @@ function applyTheme(){
   if(t==="system") document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme",t);
   const btn=$("themeBtn");
-  btn.innerHTML = t==="light"?SUN : t==="dark"?MOON : AUTO;
+  /* Transitions.dev — Icon swap: all three icons stay stacked; the current one scales and un-blurs in */
+  if(!btn.querySelector(".t-icon-swap")) btn.innerHTML=`<span class="t-icon-swap" data-state="${t}"><span class="t-icon" data-icon="system">${AUTO}</span><span class="t-icon" data-icon="light">${SUN}</span><span class="t-icon" data-icon="dark">${MOON}</span></span>`;
+  btn.querySelector(".t-icon-swap").dataset.state=t;
   btn.title = t==="system"?"Theme: follows your device":`Theme: ${t}`;
   btn.setAttribute("aria-label",btn.title);
   // "system" keeps one colour per scheme; a forced theme paints both the same
@@ -3038,11 +3080,23 @@ document.addEventListener("keydown",e=>{
 },true);
 /* A delete happens at once, with a few seconds to take it back. */
 let toastT=0, toastUndo=null;
-function undoToast(msg,undo){
-  toastUndo=undo; $("toastMsg").textContent=msg; $("toast").hidden=false;
+/* Transitions.dev — Toast open/close: rises in on the slower clock, drops away on the faster one.
+   done=true adds the Transitions.dev Success check in front of the message. */
+function undoToast(msg,undo,done){
+  const t=$("toast"), chk=$("toastCheck");
+  toastUndo=undo; $("toastMsg").textContent=msg; clearTimeout(t._hideT);
+  t.classList.toggle("done",!!done);
+  if(t.hidden){ t.hidden=false; void t.offsetWidth; }
+  t.classList.add("is-open");
+  if(done){ chk.setAttribute("data-state","out"); void chk.offsetWidth; chk.setAttribute("data-state","in"); }
   clearTimeout(toastT); toastT=setTimeout(hideToast,6000);
 }
-function hideToast(){ $("toast").hidden=true; toastUndo=null; }
+function hideToast(){ const t=$("toast"); toastUndo=null; clearTimeout(toastT); t.classList.remove("is-open"); clearTimeout(t._hideT);
+  t._hideT=setTimeout(()=>{ if(!t.classList.contains("is-open")) t.hidden=true; },cssMs("--toast-close",250)); }
+/* spending just logged: a check, what was logged, and Undo */
+function loggedToast(sp,after){
+  undoToast(`Logged ${money2(sp.amount)}${sp.name?` · ${sp.name}`:""}`,()=>{ const i=doc.spends.findIndex(x=>x.id===sp.id); if(i>=0) doc.spends.splice(i,1); after(); },true);
+}
 $("toastUndo").addEventListener("click",()=>{ const u=toastUndo; hideToast(); if(u){ safely(u); save(); flag("Restored",1600); } });
 const nameOf=(x,fallback)=>`“${(x&&x.name||"").trim()||fallback}”`;
 /* About page: each row rises into place once the whole card fits on screen, so it never animates
@@ -3474,20 +3528,22 @@ $("forgotBtn").addEventListener("click",async()=>{
   if(error){ msg.className="msg err"; msg.textContent=error.message; }
   else msg.textContent="Password reset link sent. Check your email.";
 });
+/* Transitions.dev — Shimmer text: a waiting message gets a soft sweep until the next message replaces it */
+function pending(msg,text){ const s=document.createElement("span"); s.className="t-shimmer"; s.dataset.text=text; s.textContent=text; msg.replaceChildren(s); }
 $("primaryAuth").addEventListener("click",async()=>{
   const email=$("authEmail").value.trim(), pass=$("authPass").value, msg=$("authMsg");
   msg.className="msg";
-  if(!email.includes("@")){ msg.className="msg err"; msg.textContent="Enter a valid email address."; return; }
+  if(!email.includes("@")){ msg.className="msg err"; msg.textContent="Enter a valid email address."; shakeField($("authEmail")); return; }
   if(!sb){ msg.className="msg err"; msg.textContent="Accounts are not configured on this copy."; return; }
   if(authMode==="link"){
-    msg.textContent="Sending…";
+    pending(msg,"Sending…");
     const{error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin}});
     if(error){ msg.className="msg err"; msg.textContent=error.message; }
     else msg.textContent="Check your email for the sign-in link. You can close this window.";
     return;
   }
-  if(pass.length<8){ msg.className="msg err"; msg.textContent="Password must be at least 8 characters."; return; }
-  msg.textContent=isSignup?"Creating your account…":"Signing in…";
+  if(pass.length<8){ msg.className="msg err"; msg.textContent="Password must be at least 8 characters."; shakeField($("authPass")); return; }
+  pending(msg,isSignup?"Creating your account…":"Signing in…");
   const{data,error}= isSignup
     ? await sb.auth.signUp({email,password:pass,options:{emailRedirectTo:window.location.origin}})
     : await sb.auth.signInWithPassword({email,password:pass});

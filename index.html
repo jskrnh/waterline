@@ -1766,6 +1766,114 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
 @media(max-width:560px){ .foldcard>header .cfold{grid-column:2;grid-row:1} }
 
 .plansplit{margin:14px 0 4px;font-size:14.5px;line-height:1.5;color:var(--ink-soft)} .plansplit b{color:var(--ink)}
+/* ============================================================
+   High-craft transitions (3.14.0). Recipes adapted from
+   Transitions.dev (number pop-in, icon swap, text states swap,
+   toast, error state shake, success check, learn more hover,
+   shimmer text). State changes only, nothing plays on page load.
+   ============================================================ */
+:root{
+  --digit-dur:500ms;--digit-distance:8px;--digit-stagger:70ms;--digit-blur:2px;--digit-ease:cubic-bezier(.34,1.45,.64,1);
+  --icon-swap-dur:250ms;--icon-swap-blur:2px;--icon-swap-start-scale:.25;--icon-swap-ease:ease-in-out;
+  --text-swap-dur:150ms;--text-swap-translate-y:4px;--text-swap-blur:2px;--text-swap-ease:ease-in-out;
+  --toast-open:350ms;--toast-close:250ms;--toast-distance:16px;--toast-blur:2px;--toast-scale:.97;--toast-ease:cubic-bezier(.22,1,.36,1);
+  --shake-distance:6px;--shake-overshoot:4px;--shake-dur-a:80ms;--shake-dur-b:60ms;--shake-ease:cubic-bezier(.22,1,.36,1);
+  --revert-hold:3000ms;--revert-dur:280ms;
+  --check-dur:500ms;--check-rotate-from:80deg;--check-y-amount:14px;--check-blur-from:6px;--check-path-delay:80ms;
+  --check-ease:cubic-bezier(.22,1,.36,1);--check-ease-bob:cubic-bezier(.34,1.35,.64,1);
+  --learn-shift:2px;--learn-spread:8deg;--learn-in:350ms;--learn-out:350ms;--learn-ease:cubic-bezier(.22,1,.36,1);
+  --shimmer-dur:2000ms;--shimmer-band:400%;
+}
+
+/* Transitions.dev — Number pop-in: Today's balance and Spending money */
+.t-digit-group{display:inline-flex;align-items:baseline}
+.t-digit{display:inline-block;white-space:pre}
+.t-digit-group.is-animating .t-digit{animation:t-digit-pop-in var(--digit-dur) var(--digit-ease) both}
+.t-digit-group.is-animating .t-digit[data-stagger="1"]{animation-delay:var(--digit-stagger)}
+.t-digit-group.is-animating .t-digit[data-stagger="2"]{animation-delay:calc(var(--digit-stagger)*2)}
+@keyframes t-digit-pop-in{
+  0%{transform:translateY(var(--digit-distance));opacity:0;filter:blur(var(--digit-blur))}
+  100%{transform:none;opacity:1;filter:blur(0)}}
+
+/* Transitions.dev — Icon swap: the theme button (auto / light / dark) */
+.t-icon-swap{display:inline-grid;place-items:center}
+.t-icon-swap .t-icon{grid-area:1/1;display:inline-flex;opacity:0;filter:blur(var(--icon-swap-blur));transform:scale(var(--icon-swap-start-scale));
+  transition:opacity var(--icon-swap-dur) var(--icon-swap-ease),filter var(--icon-swap-dur) var(--icon-swap-ease),transform var(--icon-swap-dur) var(--icon-swap-ease)}
+.t-icon-swap[data-state="system"] .t-icon[data-icon="system"],
+.t-icon-swap[data-state="light"] .t-icon[data-icon="light"],
+.t-icon-swap[data-state="dark"] .t-icon[data-icon="dark"]{opacity:1;filter:blur(0);transform:scale(1)}
+
+/* Transitions.dev — Text states swap: "Next 7 days" / "Hide this week" */
+.t-text-swap{display:inline-block;transition:transform var(--text-swap-dur) var(--text-swap-ease),filter var(--text-swap-dur) var(--text-swap-ease),opacity var(--text-swap-dur) var(--text-swap-ease)}
+.t-text-swap.is-exit{transform:translateY(calc(var(--text-swap-translate-y)*-1));filter:blur(var(--text-swap-blur));opacity:0}
+.t-text-swap.is-enter-start{transform:translateY(var(--text-swap-translate-y));filter:blur(var(--text-swap-blur));opacity:0;transition:none}
+
+/* Transitions.dev — Toast open/close: leaves faster than it arrives.
+   The toast keeps transform for centring, so the motion rides on translate / scale. */
+.toast:not([hidden]){animation:none}
+.toast{translate:0 var(--toast-distance);scale:var(--toast-scale);opacity:0;filter:blur(var(--toast-blur));
+  transition:opacity var(--toast-close) var(--toast-ease),translate var(--toast-close) var(--toast-ease),scale var(--toast-close) var(--toast-ease),filter var(--toast-close) var(--toast-ease)}
+.toast.is-open{translate:0 0;scale:1;opacity:1;filter:blur(0);
+  transition-duration:var(--toast-open),var(--toast-open),var(--toast-open),var(--toast-open)}
+/* the toast is centred with left:50%, which used to cap its width at half the screen and cut messages short on phones */
+.toast{width:max-content}
+.toast .tcheck{display:none;flex:none;margin-right:-4px;overflow:visible}
+.toast.done .tcheck{display:inline-flex}
+
+/* Transitions.dev — Success check: in the toast after logging spending */
+.t-success-check{display:inline-block;transform-origin:center;opacity:0}
+.t-success-check svg{display:block;overflow:visible}
+.t-success-check svg path{stroke-dasharray:14;stroke-dashoffset:14}
+.t-success-check[data-state="in"]{animation:t-check-fade var(--check-dur) var(--check-ease) forwards,t-check-rotate var(--check-dur) var(--check-ease) forwards,
+  t-check-blur var(--check-dur) var(--check-ease) forwards,t-check-bob var(--check-dur) var(--check-ease-bob) forwards}
+.t-success-check[data-state="in"] svg path{animation:t-check-draw var(--check-dur) var(--check-ease) var(--check-path-delay) forwards}
+@keyframes t-check-fade{from{opacity:0}to{opacity:1}}
+@keyframes t-check-rotate{from{transform:rotate(var(--check-rotate-from))}to{transform:rotate(0)}}
+@keyframes t-check-blur{from{filter:blur(var(--check-blur-from))}to{filter:blur(0)}}
+@keyframes t-check-bob{from{translate:0 var(--check-y-amount)}to{translate:0 0}}
+@keyframes t-check-draw{to{stroke-dashoffset:0}}
+
+/* Transitions.dev — Error state shake: each swing smaller than the last */
+.t-input{transition:border-color 150ms ease-out}
+.t-input.is-error{border-color:var(--signal)!important;transition:border-color var(--revert-dur) ease-out}
+.t-input.is-shaking{animation:t-input-shake calc(var(--shake-dur-a)*2 + var(--shake-dur-b)*2) linear}
+@keyframes t-input-shake{
+  0%{transform:translateX(0);animation-timing-function:var(--shake-ease)}
+  28.57%{transform:translateX(var(--shake-distance));animation-timing-function:var(--shake-ease)}
+  57.14%{transform:translateX(calc(var(--shake-distance)*-1));animation-timing-function:var(--shake-ease)}
+  78.57%{transform:translateX(var(--shake-overshoot));animation-timing-function:var(--shake-ease)}
+  100%{transform:translateX(0)}}
+
+/* Transitions.dev — Learn more hover: "Full forecast" on the Today card */
+.t-learn{display:inline-flex;align-items:center;gap:3px}
+.t-learn-chevron{display:inline-flex;transition:transform var(--learn-out) var(--learn-ease)}
+.t-learn-arm{transform-box:view-box;transform-origin:10px 8px;transition:transform var(--learn-out) var(--learn-ease)}
+@media (hover:hover) and (pointer:fine){
+  .t-learn:hover .t-learn-chevron{transform:translateX(var(--learn-shift));transition-duration:var(--learn-in)}
+  .t-learn:hover .t-learn-arm{transition-duration:var(--learn-in)}
+  .t-learn:hover .t-learn-arm-top{transform:rotate(var(--learn-spread))}
+  .t-learn:hover .t-learn-arm-bot{transform:rotate(calc(var(--learn-spread)*-1))}
+}
+.todaycard>header a.t-learn{text-decoration:none}
+.todaycard>header a.t-learn span{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+
+/* Transitions.dev — Shimmer text: "Sending…" / "Signing in…" while the sign-in call runs */
+.t-shimmer{position:relative;display:inline-block;color:var(--ink-faint)}
+.t-shimmer::before{content:attr(data-text);position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(90deg,transparent 0%,transparent 40%,var(--ink) 50%,transparent 60%,transparent 100%);
+  background-size:var(--shimmer-band) 100%;background-repeat:no-repeat;-webkit-background-clip:text;background-clip:text;
+  color:transparent;-webkit-text-fill-color:transparent;animation:t-shimmer var(--shimmer-dur) linear infinite}
+@keyframes t-shimmer{0%{background-position:100% 0}100%{background-position:0% 0}}
+
+/* less motion: keep a short fade so every change still registers, drop movement and blur */
+@media (prefers-reduced-motion:reduce){
+  .t-digit-group .t-digit,.t-input,.t-success-check,.t-success-check svg path,.t-shimmer::before{animation:none!important}
+  .t-success-check{opacity:1}.t-success-check svg path{stroke-dashoffset:0!important}
+  .t-icon-swap .t-icon{filter:none;transform:none;transition:opacity 120ms linear}
+  .t-text-swap,.t-text-swap.is-exit,.t-text-swap.is-enter-start{transform:none;filter:none}
+  .toast,.toast.is-open{translate:0 0;scale:1;filter:none}
+  .t-learn-chevron,.t-learn-arm{transition:none!important}
+}
 </style>
 </head>
 <body>
@@ -1848,7 +1956,7 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
   </div>
 </nav>
 
-<div class="toast" id="toast" role="status" aria-live="polite" hidden><span id="toastMsg"></span><button class="toastbtn" id="toastUndo">Undo</button></div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden><span class="tcheck t-success-check" id="toastCheck" aria-hidden="true"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span id="toastMsg"></span><button class="toastbtn" id="toastUndo">Undo</button></div>
 <aside class="fcbarwrap" aria-label="Forecast summary"><a class="fcbar" id="fcBar" href="#/forecast" hidden>
   <svg class="spark" aria-hidden="true"></svg>
   <span class="fb-t"><small>Lowest point</small><b class="pk-h2"></b></span>
@@ -2005,10 +2113,10 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
       <div id="uncatFlag" class="advonly"></div>
 
       <div class="card todaycard" id="todayCard" hidden>
-        <header><h2 class="h3">Today</h2><span class="sub" id="tdDate"></span><a href="#/forecast">Full forecast</a></header>
+        <header><h2 class="h3">Today</h2><span class="sub" id="tdDate"></span><a href="#/forecast" class="t-learn"><span>Full forecast</span><svg class="t-learn-chevron" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path class="t-learn-arm t-learn-arm-top" d="M6 4l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path class="t-learn-arm t-learn-arm-bot" d="M10 8l-4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></a></header>
         <div class="body">
           <div class="tdtop"><div class="tdhero"><span class="spk">Balance today</span><b class="spbig" id="tdBal"></b><span class="spsub" id="tdSub" hidden></span></div>
-            <button class="tdfold" type="button" id="tdFold" aria-expanded="false" aria-controls="tdWeek"><span id="tdFoldTxt">Next 7 days</span><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+            <button class="tdfold" type="button" id="tdFold" aria-expanded="false" aria-controls="tdWeek"><span id="tdFoldTxt" class="t-text-swap">Next 7 days</span><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
           <p class="wxcond" id="tdCond" aria-live="polite"></p>
           <ol class="wxstrip" id="tdStrip" aria-label="The next 7 days, each day's lowest balance"></ol>
           <div id="tdWeek" hidden>
@@ -2526,7 +2634,7 @@ nav.top .whoami,nav.top .acctrig span{color:#fff}
       Continue with Google
     </button>
     <div class="or"><span>or</span></div>
-    <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email" aria-label="Email">
+    <input type="email" class="t-input" id="authEmail" placeholder="you@example.com" autocomplete="email" aria-label="Email">
     <input type="password" id="authPass" placeholder="Password (8 characters or more)" autocomplete="current-password" aria-label="Password" hidden>
     <div class="acts">
       <button class="btn fill sm" id="primaryAuth">Send me a sign-in link</button>

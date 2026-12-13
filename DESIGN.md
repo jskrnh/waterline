@@ -36,6 +36,7 @@ Navy bar (`--accent-900`) on every page, white links at 72%, active link white w
 
 ## Motion
 State changes only: 150–250ms, ease-out cubic-bezier(.16,1,.3,1). Band colour cross-fades in 300ms. Page switch fades 180ms. No orchestrated page-load sequences. Reduced motion respected.
+Transitions (3.14.0, from Transitions.dev, tokens in the "High-craft transitions" block at the end of the stylesheet): number pop-in on Balance today and Spending money, success check + undo toast after logging spending, error shake on empty or invalid fields, icon swap on the theme button, text swap on the week fold, learn-more chevron on "Full forecast", shimmer on pending sign-in messages. None plays on first paint.
 
 ## Charts
 Forecast: blue step line, red dashed marker and dot for the lowest point, a labelled "Today" line with a dot on today's balance, zero line in ink.

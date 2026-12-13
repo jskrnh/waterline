@@ -9,6 +9,29 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.14.0 — 13 December 2026
+
+**Small motions that show what just changed.**
+
+Each one runs only when something changes, never just because a page loaded. With your device set to reduce
+motion, they turn into a short fade.
+
+- **Balances roll in.** When Balance today or Spending money changes, the new amount rises in digit by digit,
+  with the cents arriving a beat later, so you can see that it moved.
+- **Logging spending confirms itself.** Wherever you log spending (Today, Spending money, or a day in the
+  forecast), a toast now shows a check that draws itself in, what you logged, and **Undo**.
+- **A missing amount shakes.** Adding spending with no amount, or signing in with an incomplete email or a
+  short password, gives the field a short shake and a red edge that fades after a few seconds. Typing clears it.
+- **Toasts rise in and drop away faster.** The Undo toast now fades, lifts and sharpens into place, then
+  leaves quicker than it came. On phones it's no longer cut short at half the screen width.
+- **The theme button changes icon smoothly.** Auto, light and dark cross-fade with a quick scale and blur.
+- **"Next 7 days" / "Hide this week"** changes with a soft blur instead of snapping.
+- **Full forecast** on the Today card has an arrow that nudges forward and opens up on hover.
+- **Sending a sign-in link** shows a soft shimmer across "Sending…" or "Signing in…" while it waits.
+- Offline cache refreshed (v43).
+
+Transitions adapted from [Transitions.dev](https://transitions.dev).
+
 ## 3.13.0 — 11 December 2026
 
 **Every calculation re-checked, and the debt plan rebuilt on one simpler engine.**
