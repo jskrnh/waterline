@@ -9,6 +9,25 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
+## 3.14.1 — 21 December 2026
+
+**Security update for accounts, sync and backups, in Waterline and Waterline Lite.**
+
+- **Sign-in links only work where you asked for them.** A link has to be opened in the same browser that
+  requested it. Before, a specially made link could sign you in to someone else's account and sync your plan there.
+- **One device, two people, no mixing.** A plan belongs to the account it was saved to and is never uploaded to a
+  different one. If the device has a plan that was never in an account, Waterline asks before adding it.
+- **Signing out takes your plan off the screen.** It stays in your account, and your backups return when you sign
+  in again on that device. Signing out now also works with no connection.
+- **Forgot password now lets you choose a new password,** and signs out your other devices.
+- **Delete account** checks that the deletion worked before saying so, and clears this device too.
+  **Delete all my data** no longer clears the device if the account copy couldn't be deleted.
+- **Backup files are cleaned as they load,** so an altered file can't add its own markup or freeze the page.
+- Lite's font is served from wtrline.com instead of Google, and sign-in addresses are never kept in the offline cache.
+- Offline cache refreshed (v44, Lite v5).
+
+Setup: run `schema.sql` once more in Supabase, so Delete account also removes the sign-in email.
+
 ## 3.14.0 — 13 December 2026
 
 **Small motions that show what just changed.**

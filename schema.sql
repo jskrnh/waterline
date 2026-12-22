@@ -25,3 +25,11 @@ alter table plans add constraint plan_size_limit check (octet_length(data::text)
 
 -- Only signed-in users can touch the table at all (RLS above also scopes them to their own row).
 revoke all on plans from anon;
+
+-- "Delete account" removes the sign-in record itself; the plan goes with it (on delete cascade).
+-- It takes no arguments and only ever deletes the caller, so it can't be pointed at anyone else.
+create or replace function public.delete_my_account() returns void
+  language sql security definer set search_path = ''
+  as $$ delete from auth.users where id = (select auth.uid()) $$;
+revoke execute on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

@@ -2,6 +2,8 @@
    1. CONFIG — lives in config.js so an index.html update
    never wipes your Supabase keys.
    ============================================================ */
+import { AUTH_OPTIONS, planOwner, setAside, bringBack, eraseDevice, endSession, cameFromLink, cleanAddress, LINK_HELP, cleanPlan } from "./account.js";
+const fromLink=cameFromLink();
 let SUPABASE_URL="", SUPABASE_ANON_KEY="", configFound=false;
 try{
   const cfg=await import("./config.js");
@@ -12,7 +14,7 @@ let sb=null, user=null;
 if(SUPABASE_URL&&SUPABASE_ANON_KEY){
   try{
     const{createClient}=await import("/vendor/supabase-js-2.118.0.js");
-    sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+    sb=createClient(SUPABASE_URL,SUPABASE_ANON_KEY,AUTH_OPTIONS);
   }catch(err){ console.error("Waterline: Supabase client failed to load.",err); }
 }
 
@@ -42,7 +44,7 @@ const money2=n=>{const r=Math.round((Number.isFinite(+n)?+n:0)*100)/100;return (
 const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 const dLabel=d=>d.toLocaleDateString("en-CA",{month:"short",day:"numeric"});
 const dLong=d=>d.toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric"});
-const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const id=()=>Math.random().toString(36).slice(2,9);
 const $=s=>document.getElementById(s);
 function safely(fn){ try{ fn(); }catch(err){ console.error("Waterline:",err); } }
@@ -126,6 +128,7 @@ function emptyDoc(){
 /* Accepts every earlier saved shape and lifts it forward. */
 function normalise(raw){
   if(!raw||typeof raw!=="object") return null;
+  cleanPlan(raw);                                 // before anything reads it
   let d;
   if(Array.isArray(raw.scenarios)&&raw.scenarios.length) d=raw;
   else{
@@ -135,6 +138,7 @@ function normalise(raw){
   }
   d.scenarios.forEach(sc=>{
     if(!sc.id)sc.id=id(); if(!sc.name)sc.name="Plan";
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(sc.start||"")) sc.start=iso(new Date());
     ["inflow","outflow","oneoffs"].forEach(k=>{ if(!Array.isArray(sc[k])) sc[k]=[]; });
     ["inflow","outflow"].forEach(k=>{
       const keep=[];
@@ -185,19 +189,7 @@ function normalise(raw){
   /* plans saved before the pill existed: treat the balance as set once anything has been entered */
   if(typeof d.seedSet!=="boolean") d.seedSet=hasEntries(d)||d.scenarios.some(sc=>(+sc.balance||0)!==0);
   if(!["system","light","dark"].includes(d.theme)) d.theme="system";
-  safeIds(d);
   return d;
-}
-/* ids end up inside HTML attributes, so a restored backup file must not be able to smuggle markup in through them.
-   The same cleaning is applied to every id and every reference to one, so links between items survive. */
-const ID_KEYS=new Set(["id","acct","to","activeId","baseId","wid"]);
-function safeIds(o,depth=0){
-  if(!o||typeof o!=="object"||depth>12) return;
-  for(const k of Object.keys(o)){
-    const v=o[k];
-    if(ID_KEYS.has(k)&&typeof v==="string"&&!/^[A-Za-z0-9_-]{0,40}$/.test(v)) o[k]=v.replace(/[^A-Za-z0-9_-]/g,"").slice(0,40)||"x"+id();
-    else if(v&&typeof v==="object") safeIds(v,depth+1);
-  }
 }
 const byId=i=>doc.scenarios.find(x=>x.id===i);
 function setActive(i){ doc.activeId=i; state=byId(i)||doc.scenarios[0]; }
@@ -3176,7 +3168,8 @@ function save(){
     if(edited||!doc.savedAt) doc.savedAt=new Date().toISOString();   // the clock only moves on a real edit
     local.set(KEY,JSON.stringify(doc));
     dailyBackup();
-    if(sb&&user){
+    if(sb&&user&&!linking){
+      if(planOwner()&&planOwner()!==user.id){ syncWithAccount(); return; }   // someone else's plan: never upload it
       const sy=readSync(), mine=sy&&sy.uid===user.id&&sy.at;
       if(mine&&sy.fp===fp) return;                   // the account already has exactly this
       const at=new Date().toISOString();
@@ -3323,7 +3316,7 @@ function paintWelcome(){
    ============================================================ */
 const veil=$("veil");
 function openAuth(){ veil.dataset.open="1"; $("authEmail").focus(); }
-function closeAuth(){ veil.dataset.open="0"; $("authMsg").textContent=""; }
+function closeAuth(){ veil.dataset.open="0"; $("authMsg").textContent=""; $("authPass").value=""; if(authMode==="recover"){ authMode="link"; paintAuth(); } }
 function displayName(u){
   const m=u.user_metadata||{};
   const n=m.full_name||m.name||m.given_name||m.preferred_username;
@@ -3403,13 +3396,28 @@ function adopt(d,note){
   savePaused=true; render(); savePaused=false;
   if(note) flag(note,3200);
 }
-let syncing=false, lastSyncCheck=0;
+let syncing=false, lastSyncCheck=0, linking=false;   // linking: waiting for a yes before a device plan joins an account
 async function syncWithAccount(){
   if(!sb||!user||syncing) return;
   syncing=true; lastSyncCheck=Date.now();
+  const uid=user.id, owner=planOwner();
   try{
     clearTimeout(saveTimer);
+    if(owner&&owner!==uid){                           // this device holds another person's plan: set it aside, don't merge it
+      if(sandbox) exitSample(true);
+      backup("Set aside when another account signed in");
+      if(!setAside(owner)){ await leaveAccount("This device's storage is full, so the accounts can't be kept apart. You've been signed out."); return; }
+      blankPlan();
+    } else if(!owner&&worthKeeping(realDoc())){       // a plan that has never been in an account: ask first
+      linking=true;
+      const yes=await ask("Add this device's plan to your account?",`You're signed in as ${user.email||"your account"}. The plan on this device will be saved there. If the account already has a plan, the newer one is used and the other goes to Backups.\n\nIf that isn't your account, choose Cancel. You'll be signed out and nothing is uploaded.`,"Add my plan");
+      linking=false;
+      if(!user||user.id!==uid) return;
+      if(!yes){ await leaveAccount("Signed out. Your plan is still on this device only."); return; }
+    }
+    bringBack(uid); paintBackupCount();
     const res=await loadCloud();
+    if(!user||user.id!==uid) return;                  // signed out while loading
     const real=sandbox?sandbox.real:doc;
     const lfp=fingerprint(real), sy=readSync(), mine=sy&&sy.uid===user.id;
     if(!res){                                         // nothing in the account yet
@@ -3439,7 +3447,16 @@ async function syncWithAccount(){
       flag("Your newer edits on this device were saved. The older account copy is in Backups.",3600);
     }
   } catch(e){ console.error("Waterline:",e); }
-  finally{ syncing=false; }
+  finally{ syncing=false; linking=false; }
+}
+/* back to an empty plan on screen; whatever was here has already been set aside or deleted */
+function blankPlan(){
+  const theme=doc.theme;
+  doc=emptyDoc(); doc.seen=true; doc.theme=theme;
+  setActive(doc.activeId); calMonth=null; selDay=null; ledgerRows=40; applyTheme(); fillSeed(); paintBackupCount();
+}
+async function leaveAccount(note){
+  await endSession(sb,"local"); user=null; reconciledFor=null; paintAccount(); if(note) flag(note,4200);
 }
 let reconciledFor=null;
 async function onSignedIn(){
@@ -3458,7 +3475,12 @@ let authMode="link", isSignup=false;
 function paintAuth(){
   const pass=$("authPass"), primary=$("primaryAuth"), toggle=$("modeToggle"),
         signup=$("signupToggle"), forgot=$("forgotBtn"), blurb=$("authBlurb");
-  if(authMode==="link"){
+  const rec=authMode==="recover"; $("authTitle").textContent=rec?"Choose a new password":"Sign in";
+  $("authEmail").hidden=toggle.hidden=rec; $("googleBtn").hidden=rec||!sb; document.querySelector(".or").style.display=rec||!sb?"none":"";
+  if(rec){
+    pass.hidden=false; signup.hidden=forgot.hidden=true; pass.value=""; pass.setAttribute("autocomplete","new-password");
+    primary.textContent="Save new password"; blurb.textContent="8 characters or more. Your other devices will be signed out.";
+  }else if(authMode==="link"){
     pass.hidden=true; signup.hidden=true; forgot.hidden=true;
     primary.textContent="Send me a sign-in link";
     toggle.textContent="Use a password instead";
@@ -3533,6 +3555,14 @@ function pending(msg,text){ const s=document.createElement("span"); s.className=
 $("primaryAuth").addEventListener("click",async()=>{
   const email=$("authEmail").value.trim(), pass=$("authPass").value, msg=$("authMsg");
   msg.className="msg";
+  if(authMode==="recover"){
+    if(pass.length<8){ msg.className="msg err"; msg.textContent="Password must be at least 8 characters."; shakeField($("authPass")); return; }
+    pending(msg,"Saving…");
+    const{error}=await sb.auth.updateUser({password:pass});
+    if(error){ msg.className="msg err"; msg.textContent=error.message; return; }
+    try{ await sb.auth.signOut({scope:"others"}); }catch(e){}
+    closeAuth(); flag("New password saved",2600); return;
+  }
   if(!email.includes("@")){ msg.className="msg err"; msg.textContent="Enter a valid email address."; shakeField($("authEmail")); return; }
   if(!sb){ msg.className="msg err"; msg.textContent="Accounts are not configured on this copy."; return; }
   if(authMode==="link"){
@@ -3552,19 +3582,36 @@ $("primaryAuth").addEventListener("click",async()=>{
   msg.textContent="Signed in.";
 });
 $("signOutBtn").addEventListener("click",async()=>{
-  if(sb) await sb.auth.signOut();
-  user=null; reconciledFor=null; local.del(SKEY); paintAccount(); flag("Signed out");
+  if(!sb||!user) return;
+  if(sandbox) exitSample(true);
+  clearTimeout(saveTimer);
+  const uid=user.id, inAccount=()=>{ const sy=readSync(); return !worthKeeping(doc)||!!(sy&&sy.uid===uid&&sy.fp===fingerprint(doc)); };
+  if(!inAccount()){ doc.savedAt=new Date().toISOString(); await syncWithAccount(); }
+  if(!user||user.id!==uid) return;
+  if(!inAccount()&&!(await ask("Sign out without saving?","Your latest changes couldn't be saved to your account. A copy will be kept on this device and comes back under Backups when you sign in here again.","Sign out"))) return;
+  // the plan leaves this device, so the next person to use it can't see it or have it merged into their account
+  clearTimeout(saveTimer); savePaused=true;
+  backup("When you signed out");
+  if(setAside(uid)) blankPlan();
+  user=null; reconciledFor=null;
+  await endSession(sb);
+  paintAccount(); render(); savePaused=false;
+  flag("Signed out. Your plan is in your account.",2600);
 });
 $("deleteBtn").addEventListener("click",async()=>{
   if(!sb||!user) return;
-  if(!(await ask("Delete your account?","This removes the plan saved in your account and signs you out. It can't be undone.","Delete account",true))) return;
+  if(!(await ask("Delete your account?","This deletes your account, the plan saved in it, and the plan and backups on this device. It can't be undone.\n\nTo keep a copy, choose Cancel and use Backups → Download backup file first.","Delete account",true))) return;
   savePaused=true; clearTimeout(saveTimer);
-  await sb.from("plans").delete().eq("user_id",user.id);
-  await sb.auth.signOut();
-  const theme=doc.theme;
-  user=null; reconciledFor=null; local.del(KEY); doc=emptyDoc(); doc.seen=true; doc.theme=theme;
-  setActive(doc.activeId); applyTheme(); fillSeed(); paintAccount(); closeAuth(); render();
+  if(sandbox) exitSample(true);
+  // removes the sign-in record too; a database without that function (schema.sql) still clears the plan
+  let{error}=await sb.rpc("delete_my_account"), whole=!error;
+  if(error) ({error}=await sb.from("plans").delete().eq("user_id",user.id));
+  if(error){ savePaused=false; console.error(error); flag("Couldn't delete your account. Check your connection and try again.",4200); return; }
+  await endSession(sb,whole?"local":undefined);
+  user=null; reconciledFor=null; eraseDevice(); blankPlan();
+  paintAccount(); closeAuth(); render();
   savePaused=false;
+  flag(whole?"Account deleted":"Plan deleted. To remove your email address too, write to privacy@wtrline.com.",whole?2600:7000);
 });
 async function wipeEverything(){
   const signedIn=!!(sb&&user);
@@ -3576,11 +3623,11 @@ async function wipeEverything(){
     +".\n\nThis can't be undone. To keep a copy, choose Cancel and use Backups → Download backup file first.","Delete everything",true))) return;
   if(sandbox) exitSample(true);
   savePaused=true; clearTimeout(saveTimer);
-  local.del(KEY); local.del(BKEY); paintBackupCount();
-  if(signedIn){
+  if(signedIn){                              // the account first: if that fails, nothing here is lost
     const{error}=await sb.from("plans").delete().eq("user_id",user.id);
-    if(error){ savePaused=false; flag("Could not clear your account copy",4000); console.error(error); return; }
+    if(error){ savePaused=false; flag("Could not clear your account copy. Nothing was deleted.",4000); console.error(error); return; }
   }
+  eraseDevice(); local.del(KEY); local.del(BKEY); paintBackupCount();
   const theme=doc.theme;
   doc=emptyDoc(); doc.theme=theme; setActive(doc.activeId); ledgerRows=40; calMonth=null;
   applyTheme(); fillSeed();
@@ -4053,14 +4100,20 @@ window.addEventListener("hashchange",go);
 go();
 
 if(sb){
-  const{data:{session}}=await sb.auth.getSession();
-  if(session){ user=session.user; paintAccount(); await onSignedIn(); }
-  sb.auth.onAuthStateChange(async(evt,sess)=>{
-    if(evt==="SIGNED_IN"&&sess){
+  // Registered before the first await, or the password-reset event would be missed. The work runs after the
+  // event returns, because calling Supabase from inside its own callback can deadlock.
+  sb.auth.onAuthStateChange((evt,sess)=>{ setTimeout(async()=>{
+    if((evt==="SIGNED_IN"||evt==="PASSWORD_RECOVERY")&&sess){
       const fresh=!user||user.id!==sess.user.id;
       user=sess.user; paintAccount();
-      if(fresh){ closeAuth(); await onSignedIn(); }
+      if(evt==="PASSWORD_RECOVERY"){ authMode="recover"; paintAuth(); openAuth(); $("authPass").focus(); }
+      else if(fresh&&authMode!=="recover") closeAuth();
+      if(fresh) await onSignedIn();
     }
+    if(evt==="SIGNED_OUT"&&user&&!loadLocal()){ savePaused=true; location.reload(); return; }   // signed out in another tab: drop this tab's copy too
     if(evt==="SIGNED_OUT"){ user=null; reconciledFor=null; paintAccount(); }
-  });
+  },0); });
+  const{data:{session}}=await sb.auth.getSession();
+  if(fromLink){ cleanAddress(); if(!session) flag(LINK_HELP,7000); }
+  if(session){ user=session.user; paintAccount(); await onSignedIn(); }
 }

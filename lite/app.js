@@ -3,6 +3,8 @@
    sync rules. Streaks, XP, badges and paid ticks live on this device only, so the
    full app can never overwrite them. */
 import { setDoc, project, dayMap, iso, parseD, monthly, debtFacts, flow, MAIN, fingerprint } from "./engine.js";
+import { AUTH_OPTIONS, planOwner, setAside, bringBack, endSession, cameFromLink, cleanAddress, LINK_HELP, cleanPlan } from "../account.js";
+const fromLink = cameFromLink();
 
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
@@ -36,7 +38,7 @@ try {
   const cfg = await import("../config.js");
   if (cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY) {
     const { createClient } = await import("/vendor/supabase-js-2.118.0.js");
-    sb = createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    sb = createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, AUTH_OPTIONS);
   }
 } catch (e) { console.warn("Waterline Lite: working on this device only.", e); }
 
@@ -45,6 +47,8 @@ let DOC = null, SC = null, MODE = "sample", cloudAt = null, syncing = false;
 
 function tidy(d) {
   if (!d || typeof d !== "object" || !Array.isArray(d.scenarios) || !d.scenarios.length) return null;
+  cleanPlan(d);
+  d.scenarios.forEach(sc => { if (!/^\d{4}-\d{2}-\d{2}$/.test(sc.start || "")) sc.start = TK; });
   d.scenarios.forEach(sc => { ["inflow", "outflow", "oneoffs", "accounts"].forEach(k => { if (!Array.isArray(sc[k])) sc[k] = []; }); });
   if (!d.scenarios.some(x => x.id === d.activeId)) d.activeId = d.scenarios[0].id;
   if (!Array.isArray(d.debts)) d.debts = [];
@@ -105,8 +109,18 @@ function use(d, mode) { DOC = d; MODE = mode; SC = setDoc(DOC, 186); }
 async function syncAccount() {
   if (!sb || !user || syncing) return;
   syncing = true;
+  const uid = user.id, owner = planOwner();
   try {
+    if (owner && owner !== uid) {                       // another person's plan: set it aside, never merge it
+      backup("Set aside when another account signed in", tidy(readJSON(KEY)));
+      if (!setAside(owner)) { await endSession(sb, "local"); user = null; DOC = null; toast("Storage is full on this device. You've been signed out."); return; }
+    } else if (!owner && worthKeeping(tidy(readJSON(KEY))) &&      // never been in an account: ask first
+      !confirm(`Add this device's plan to ${user.email || "your account"}?\n\nIf that isn't your account, choose Cancel. You'll be signed out and nothing is uploaded.`)) {
+      await endSession(sb, "local"); user = null; use(tidy(readJSON(KEY)), "local"); return;
+    }
+    bringBack(uid); G = Object.assign(G0(), readJSON(LKEY) || {}); setTheme(G.theme);
     const { data, error } = await sb.from("plans").select("data,updated_at").eq("user_id", user.id).maybeSingle();
+    if (!user || user.id !== uid) return;
     if (error) { toast("Couldn't reach your account. Showing this device's copy."); return; }
     const local = tidy(readJSON(KEY));
     if (!data || !data.data) {
@@ -535,7 +549,7 @@ function renderYou() {
 }
 $("acctBox").addEventListener("click", async e => { const b = e.target.closest("button"); if (!b) return;
   if (b.id === "inBtn") openAuth();
-  if (b.id === "outBtn" && sb) { await sb.auth.signOut(); user = null; store.set(SKEY, "null"); await loadPlan(); renderAll(); toast("Signed out"); } });
+  if (b.id === "outBtn" && sb) { await leave(); } });
 $("installBtn").onclick = async () => { if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; renderYou(); } else renderYou(); };
 $("themeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; buzz(); G.theme = b.dataset.t; saveG(); setTheme(G.theme); renderYou(); renderToday(); });
 const nudge = d => { G.cushion = Math.max(0, G.cushion + d); saveG(); renderYou(); };
@@ -645,6 +659,16 @@ function openGoal() {
     DOC.wealth.goals.unshift({ id: rid(), name: $("gName").value.trim() || "Savings goal", target: v, saved: 0, by: "" }); savePlan(); closeSheet();
     doneMission("save"); renderAll(); toast("Goal set. Every $25 counts."); };
 }
+/* Signing out takes the plan off this device, so the next person can't see it or have it merged into their account. */
+async function leave() {
+  clearTimeout(saveT);
+  const uid = user.id, saved = () => { const p = tidy(readJSON(KEY)), sy = readSync(); return !worthKeeping(p) || !!(sy && sy.uid === uid && sy.fp === fingerprint(p)); };
+  if (!saved()) await syncAccount();
+  if (!user || user.id !== uid) return;
+  if (!saved() && !confirm("Your latest changes couldn't be saved to your account.\n\nSign out anyway? A copy stays on this device and comes back when you sign in here again.")) return;
+  backup("When you signed out", tidy(readJSON(KEY)));
+  setAside(uid); await endSession(sb); location.reload();
+}
 function openAuth() {
   if (!sb) { openSheet(`<div class="dhead"><h3>Sign in</h3><small>Sign-in isn't available right now. Your plan is saved on this phone.</small></div>`); return; }
   openSheet(`<div class="dhead"><svg viewBox="0 0 60 72" style="width:58px;height:70px"><use href="#dripShape"/>${face("good")}</svg><h3>Sign in to Waterline</h3><small>Same account as wtrline.com. Your plan comes with you.</small></div>
@@ -672,10 +696,12 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { se
 setTheme(G.theme); stars();
 await loadPlan();
 renderToday(true);
+if (fromLink) { cleanAddress(); if (!user) toast(LINK_HELP); }
 const h = location.hash.slice(1); if (["cal", "ins", "goals", "you"].includes(h)) go(h);
 setTimeout(() => $("splash").classList.add("done"), RM ? 0 : 1250);
-if (sb) sb.auth.onAuthStateChange(async (evt, sess) => {
-  if (evt === "SIGNED_IN" && sess && (!user || user.id !== sess.user.id)) { user = sess.user; closeSheet(); await syncAccount(); renderAll(); toast("Signed in. Your plan is here."); }
-});
+if (sb) sb.auth.onAuthStateChange((evt, sess) => { setTimeout(async () => {      // not inside the callback: that can deadlock
+  if (evt === "SIGNED_OUT" && user && !store.get(KEY)) { location.reload(); return; }      // signed out in another tab
+  if (evt === "SIGNED_IN" && sess && (!user || user.id !== sess.user.id)) { user = sess.user; closeSheet(); await syncAccount(); renderAll(); if (user) toast("Signed in. Your plan is here."); }
+}, 0); });
 document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && user && MODE === "cloud") { await syncAccount(); renderAll(); } });
 if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("/lite/sw.js", { scope: "/lite/" }); } catch (e) {} }
