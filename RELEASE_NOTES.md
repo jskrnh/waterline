@@ -9,7 +9,7 @@ runs entirely in your browser and never asks for a bank login.
 
 # Release notes
 
-## 3.14.1 — 21 December 2026
+## 3.14.1 — 23 December 2026
 
 **Security update for accounts, sync and backups, in Waterline and Waterline Lite.**
 
